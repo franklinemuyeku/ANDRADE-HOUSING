@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}Andrade Housing - Sign Up{% endblock %}
+
+{% block content %}
+<div style="max-width: 480px; margin: 4rem auto; width: 100%;">
+    <div class="glass-card">
+        <!-- Logo Header -->
+        <div style="text-align: center; margin-bottom: 1.5rem;">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="Andrade Housing Logo" style="height: 64px; width: auto; object-fit: contain; filter: drop-shadow(0 0 12px rgba(99, 102, 241, 0.25));">
+        </div>
+        <h2 style="font-size: 2rem; text-align: center; margin-bottom: 0.5rem; font-family: var(--font-heading);">Create an Account</h2>
+        <p style="color: var(--text-secondary); text-align: center; margin-bottom: 2rem; font-size: 0.95rem;">Join the Andrade Housing Network</p>
+        
+        <form action="/auth/register" method="POST">
+            <div class="form-group">
+                <label for="username" class="form-label">Username</label>
+                <input type="text" id="username" name="username" class="form-input" placeholder="e.g. jdoe" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="email" class="form-label">Email Address</label>
+                <input type="email" id="email" name="email" class="form-input" placeholder="e.g. john@example.com" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="role" class="form-label">Select Account Type</label>
+                <select id="role" name="role" class="form-input" required>
+                    <option value="tenant">Register as Tenant</option>
+                    <option value="landlord">Register as Landlord</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="phone_number" class="form-label">Phone Number</label>
+                <input type="text" id="phone_number" name="phone_number" class="form-input" placeholder="e.g. +254712345678" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="password" class="form-label">Password</label>
+                <div class="password-field">
+                    <input type="password" id="password" name="password" class="form-input" placeholder="At least 6 characters" minlength="6" required>
+                    <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('password', this)">Show</button>
+                </div>
+            </div>
+            
+            <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 1rem; font-size: 1rem; padding: 0.85rem;">
+                Create Account
+            </button>
+        </form>
+        
+        <div style="margin-top: 1.5rem; text-align: center; font-size: 0.9rem; color: var(--text-secondary);">
+            Already have an account? <a href="/auth/login" style="color: var(--primary); font-weight: 600;">Sign in here</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

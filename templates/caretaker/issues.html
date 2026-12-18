@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}Caretaker Maintenance Queue - Andrade Housing{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <h3 class="sidebar-title">Caretaker Operations</h3>
+        <ul class="sidebar-menu">
+            <li><a href="/caretaker/dashboard" class="sidebar-link">🏠 Room Occupancies</a></li>
+            <li><a href="/caretaker/issues" class="sidebar-link active">🛠️ Maintenance Queue</a></li>
+        </ul>
+    </aside>
+
+    <!-- Main Content Section -->
+    <section>
+        <div style="margin-bottom: 2rem;">
+            <h2 style="font-size: 2rem; margin-bottom: 0.5rem; font-family: var(--font-heading);">Maintenance Service Queue</h2>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">Manage active maintenance tickets, update repair schedules, and flag ticket resolutions</p>
+        </div>
+
+        <div class="glass-card" style="padding: 1.5rem;">
+            <h3 style="font-size: 1.25rem; margin-bottom: 1.5rem;">Ticket Queue</h3>
+
+            <div class="table-container">
+                <table class="custom-table">
+                    <thead>
+                        <tr>
+                            <th>Ticket ID</th>
+                            <th>Unit Name</th>
+                            <th>Tenant Name</th>
+                            <th>Issue Description</th>
+                            <th>Date Filed</th>
+                            <th>Status Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if issues %}
+                            {% for issue in issues %}
+                                <tr>
+                                    <td style="font-weight: bold; color: var(--primary);">#{{ issue.id }}</td>
+                                    <td style="font-weight: 600;">{{ issue.house.house_name }}</td>
+                                    <td>{{ issue.tenant.username }}</td>
+                                    <td style="max-width: 320px; color: var(--text-secondary); font-size: 0.9rem;">
+                                        {{ issue.text_content }}
+                                    </td>
+                                    <td style="font-size: 0.85rem; color: var(--text-muted);">
+                                        {{ issue.timestamp.strftime('%Y-%m-%d %H:%M') }}
+                                    </td>
+                                    <td>
+                                        <select onchange="updateIssueStatus({{ issue.id }}, this.value)" class="form-input" style="padding: 0.35rem 1.5rem 0.35rem 0.75rem; font-size: 0.85rem; width: auto; min-width: 140px;">
+                                            <option value="pending" {% if issue.tracking_status == 'pending' %}selected{% endif %}>Pending 🟡</option>
+                                            <option value="in progress" {% if issue.tracking_status == 'in progress' %}selected{% endif %}>In Progress 🔵</option>
+                                            <option value="resolved" {% if issue.tracking_status == 'resolved' %}selected{% endif %}>Resolved 🟢</option>
+                                        </select>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 3rem;">
+                                    No active maintenance tickets filed for your properties.
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

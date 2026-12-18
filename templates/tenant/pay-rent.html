@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}Pay Rent - Andrade Housing{% endblock %}
+
+{% block content %}
+<div style="max-width: 650px; margin: 2rem auto; width: 100%;">
+    <div class="glass-card">
+        <!-- Header -->
+        <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 1.5rem; margin-bottom: 2rem; text-align: center;">
+            <span style="font-size: 2.5rem;">💳</span>
+            <h2 style="font-size: 1.75rem; margin-top: 0.5rem; font-family: var(--font-heading);">Dynamic Payment Gateway</h2>
+            <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 0.25rem;">
+                Lease allocation payment for <strong>{{ house.house_name }}</strong>
+            </p>
+        </div>
+
+        <!-- Summary -->
+        <div style="background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 1.25rem; border-radius: 12px; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <span style="color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">Amount Due</span>
+                <div style="font-size: 1.5rem; font-weight: 800; color: var(--primary);">KES {{ "{:,.2f}".format(house.price) }}</div>
+            </div>
+            <div style="text-align: right;">
+                <span style="color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">Payment Target</span>
+                <div style="font-size: 1rem; font-weight: 600; color: var(--text-primary);">Landlord: {{ house.landlord.username }}</div>
+            </div>
+        </div>
+
+        {% if house.payment_type == 'till' %}
+            <!-- Scenario A: Till Number / STK Push Simulation -->
+            <div>
+                <div style="background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.2); padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; display: flex; gap: 0.75rem; align-items: center;">
+                    <span style="font-size: 1.5rem;">🟢</span>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.4;">
+                        <strong>Safaricom M-Pesa STK Push configured.</strong> Entering your mobile number will trigger an automated transaction prompt directly onto your phone screen.
+                    </p>
+                </div>
+
+                {% if house.mpesa_till_number %}
+                <div class="form-group">
+                    <label class="form-label">M-Pesa Till Number</label>
+                    <div class="copyable-field">
+                        <span id="till_number">{{ house.mpesa_till_number }}</span>
+                        <button type="button" onclick="copyToClipboard('till_number', 'Till Number')" class="copy-btn">Copy</button>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="mpesa_phone" class="form-label">M-Pesa Mobile Number</label>
+                    <input type="text" id="mpesa_phone" class="form-input" value="{{ user_phone or '' }}" placeholder="e.g. 0712345678 or 254712345678" required>
+                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.4rem;">Format: 07XXXXXXXX or 2547XXXXXXXX</p>
+                </div>
+
+                <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+                    <a href="/tenant/house-detail/{{ house.id }}" class="btn-secondary" style="flex: 1; justify-content: center;">Cancel</a>
+                    <button type="button" onclick="triggerSTKPushSimulation({{ house.id }}, {{ house.price }})" class="btn-primary" style="flex: 1; justify-content: center; font-size: 1rem;">
+                        Initiate STK Push 📲
+                    </button>
+                </div>
+            </div>
+        {% else %}
+            <!-- Scenario B: Paybill Copy Snippets -->
+            <div>
+                <div style="background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.2); padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; display: flex; gap: 0.75rem; align-items: center;">
+                    <span style="font-size: 1.5rem;">🔵</span>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.4;">
+                        <strong>Paybill method configured.</strong> Please complete the transaction manually using your M-Pesa SIM tool, using the copyable credentials below.
+                    </p>
+                </div>
+
+                <!-- Copy Business Number -->
+                <div class="form-group">
+                    <label class="form-label">M-Pesa Paybill Business Number</label>
+                    <div class="copyable-field">
+                        <span id="paybill_business">{{ house.mpesa_paybill_business_no }}</span>
+                        <button type="button" onclick="copyToClipboard('paybill_business', 'Business Number')" class="copy-btn">Copy</button>
+                    </div>
+                </div>
+
+                <!-- Copy Account Number -->
+                <div class="form-group">
+                    <label class="form-label">M-Pesa Account Number</label>
+                    <div class="copyable-field">
+                        <span id="paybill_account">{{ house.mpesa_paybill_account_no or 'ANDRADE-' }}{{ session.get('user_id') }}-{{ house.id }}</span>
+                        <button type="button" onclick="copyToClipboard('paybill_account', 'Account Number')" class="copy-btn">Copy</button>
+                    </div>
+                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">
+                        Unique account suffix mapping: Prefix + Tenant ID + House ID.
+                    </p>
+                </div>
+
+                <!-- Manual confirmation form -->
+                <form action="/tenant/pay-rent-manual/{{ house.id }}" method="POST" style="margin-top: 2rem; border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+                    <div class="form-group">
+                        <label for="phone_number" class="form-label">Your M-Pesa Mobile Number</label>
+                        <input type="text" id="phone_number" name="phone_number" class="form-input" value="{{ user_phone or '' }}" placeholder="e.g. 0712345678" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="transaction_code" class="form-label">Enter M-Pesa Transaction Code (10 characters)</label>
+                        <input type="text" id="transaction_code" name="transaction_code" class="form-input" placeholder="e.g. QHB345RT6Y" minlength="10" maxlength="10" style="text-transform: uppercase;" required>
+                    </div>
+
+                    <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+                        <a href="/tenant/house-detail/{{ house.id }}" class="btn-secondary" style="flex: 1; justify-content: center;">Cancel</a>
+                        <button type="submit" class="btn-primary" style="flex: 1; justify-content: center; font-size: 1rem;">
+                            Confirm Payment & Lease ➔
+                        </button>
+                    </div>
+                </form>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

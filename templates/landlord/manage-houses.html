@@ -1,0 +1,385 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Inventory - Andrade Housing{% endblock %}
+
+{% block content %}
+<!-- Leaflet Map CSS & JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<div class="dashboard-grid">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <h3 class="sidebar-title">Landlord Portal</h3>
+        <ul class="sidebar-menu">
+            <li><a href="/landlord/dashboard" class="sidebar-link">📊 Portfolio Overview</a></li>
+            <li><a href="/landlord/manage-houses" class="sidebar-link active">🏠 Manage Inventory</a></li>
+            <li><a href="/landlord/caretakers" class="sidebar-link">👥 Caretaker View</a></li>
+            <li><a href="/landlord/issues" class="sidebar-link">🛠️ Maintenance Queue</a></li>
+            <li><a href="/landlord/contact-admin" class="sidebar-link">✉ Contact Support</a></li>
+        </ul>
+    </aside>
+
+    <!-- Main Section -->
+    <section>
+        <div style="margin-bottom: 2rem;">
+            <h2 style="font-size: 2rem; margin-bottom: 0.5rem; font-family: var(--font-heading);">
+                {{ 'Edit Property: ' ~ house.house_name if house else 'Register New House' }}
+            </h2>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">Configure naming parameters, assign operational caretakers, and set financial endpoints</p>
+        </div>
+
+        <div class="rigid-canvas-container">
+            <div class="rigid-canvas glass-card">
+                <form action="{{ url_for('landlord_manage_houses', house_id=house.id) if house else url_for('landlord_manage_houses') }}" method="POST" enctype="multipart/form-data">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="house_name" class="form-label">House Name / Label</label>
+                        <input type="text" id="house_name" name="house_name" class="form-input" placeholder="e.g. Bonny's House" value="{{ house.house_name if house else '' }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="price" class="form-label">Monthly Rental Price (KES)</label>
+                        <input type="number" step="0.01" id="price" name="price" class="form-input" placeholder="e.g. 25000" value="{{ house.price if house else '' }}" required>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="caretaker_id" class="form-label">Assign Site Caretaker</label>
+                        <select id="caretaker_id" name="caretaker_id" class="form-input">
+                            <option value="">-- No Caretaker (Unassigned) --</option>
+                            <option value="{{ session.get('user_id') }}" {% if house and house.caretaker_id == session.get('user_id') %}selected{% endif %}>-- Act as Caretaker (Self) --</option>
+                            {% for caretaker in caretakers %}
+                                <option value="{{ caretaker.id }}" {% if house and house.caretaker_id == caretaker.id %}selected{% endif %}>{{ caretaker.username }} ({{ caretaker.email }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="image_files" class="form-label">Property Images</label>
+                        <input type="file" id="image_files" name="image_files" class="form-input" accept="image/*" multiple {% if not house %}required{% endif %}>
+                        <small style="color: var(--text-secondary);">
+                            {{ 'Upload additional photos (optional when editing; up to 5 total).' if house else 'Upload 1 to 5 photos. First image becomes the main display photo.' }}
+                        </small>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="unit_type" class="form-label">Unit Type</label>
+                        <select id="unit_type" name="unit_type" class="form-input" onchange="toggleUnitTypeOther(this.value)" required>
+                            <option value="studio" {% if house and house.unit_type == 'studio' %}selected{% endif %}>Studio</option>
+                            <option value="single-room" {% if house and house.unit_type == 'single-room' %}selected{% endif %}>Single Room</option>
+                            <option value="bedsitter" {% if house and house.unit_type == 'bedsitter' %}selected{% endif %}>Bedsitter</option>
+                            <option value="other" {% if house and house.unit_type not in ['studio', 'single-room', 'bedsitter'] %}selected{% endif %}>Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="unit_type_other_container" style="display: {% if house and house.unit_type not in ['studio', 'single-room', 'bedsitter'] %}block{% else %}none{% endif %};">
+                        <label for="unit_type_other" class="form-label">Specify Unit Type</label>
+                        <input type="text" id="unit_type_other" name="unit_type_other" class="form-input" placeholder="e.g. Maisonette, Two-bedroom" value="{% if house and house.unit_type not in ['studio', 'single-room', 'bedsitter'] %}{{ house.unit_type }}{% endif %}">
+                    </div>
+                </div>
+
+                <!-- Geographic Location Status Configuration -->
+                <div style="border-top: 1px solid var(--border-color); margin-top: 1.5rem; padding-top: 1.5rem;">
+                    <h3 style="font-size: 1.25rem; margin-bottom: 1rem; font-family: var(--font-heading); display: flex; align-items: center; gap: 0.5rem;">📍 Geographic Location & Map Pin</h3>
+                    
+                    <!-- Map Search Input -->
+                    <div class="form-group" style="margin-bottom: 1rem;">
+                        <label class="form-label" for="map-search-input">Search / Pin Location</label>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <input type="text" id="map-search-input" class="form-input" style="flex: 1; margin-bottom: 0;" placeholder="e.g. Westlands, Nairobi or Kiambu Road...">
+                            <button type="button" id="map-search-btn" class="btn-secondary" style="padding: 0.75rem 1.25rem; white-space: nowrap;">Find on Map</button>
+                        </div>
+                        <small style="color: var(--text-secondary); margin-top: 0.25rem; display: block;">Search for a place to position the map. You can also click directly on the map to set the coordinates.</small>
+                    </div>
+
+                    <!-- Interactive Map -->
+                    <div id="registration-map" style="height: 320px; border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 1.5rem; z-index: 10;"></div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="country" class="form-label">Country</label>
+                            <input type="text" id="country" name="country" class="form-input" placeholder="e.g. Kenya" value="{{ house.country if house else 'Kenya' }}" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="county" class="form-label">County / State</label>
+                            <input type="text" id="county" name="county" class="form-input" placeholder="e.g. Nairobi" value="{{ house.county if house else '' }}" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="subcounty" class="form-label">Sub-County / District</label>
+                            <input type="text" id="subcounty" name="subcounty" class="form-input" placeholder="e.g. Westlands" value="{{ house.subcounty if house else '' }}" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="specific_location" class="form-label">Specific Location / Area Place</label>
+                            <input type="text" id="specific_location" name="specific_location" class="form-input" placeholder="e.g. Muthithi Road, House 10" value="{{ house.specific_location if house else '' }}" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="latitude" class="form-label">Latitude</label>
+                            <input type="number" step="any" id="latitude" name="latitude" class="form-input" placeholder="Latitude coordinates" value="{{ house.latitude if house else '' }}" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="longitude" class="form-label">Longitude</label>
+                            <input type="number" step="any" id="longitude" name="longitude" class="form-input" placeholder="Longitude coordinates" value="{{ house.longitude if house else '' }}" readonly>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Financial Channel Configuration -->
+                <div style="border-top: 1px solid var(--border-color); margin-top: 1rem; padding-top: 1.5rem;">
+                    <h3 style="font-size: 1.25rem; margin-bottom: 1rem; font-family: var(--font-heading);">M-Pesa Financial Setup</h3>
+                    
+                    <div class="form-group">
+                        <label for="payment_type" class="form-label">Mobile Integration Type</label>
+                        <select id="payment_type" name="payment_type" class="form-input" onchange="togglePaymentInputs(this.value)" required>
+                            <option value="till" {% if house and house.payment_type == 'till' %}selected{% endif %}>Buy Goods (Till Number)</option>
+                            <option value="paybill" {% if house and house.payment_type == 'paybill' %}selected{% endif %}>Paybill</option>
+                        </select>
+                    </div>
+
+                    <!-- Till Number Inputs -->
+                    <div id="till-fields" class="form-group">
+                        <label for="mpesa_till_number" class="form-label">M-Pesa Till Number (8-digit)</label>
+                        <input type="text" id="mpesa_till_number" name="mpesa_till_number" class="form-input" placeholder="e.g. 5432109" value="{{ house.mpesa_till_number if house else '' }}">
+                    </div>
+
+                    <!-- Paybill Inputs -->
+                    <div id="paybill-fields" class="form-row" style="display: none;">
+                        <div class="form-group">
+                            <label for="mpesa_paybill_business_no" class="form-label">M-Pesa Business Number (Paybill)</label>
+                            <input type="text" id="mpesa_paybill_business_no" name="mpesa_paybill_business_no" class="form-input" placeholder="e.g. 247247" value="{{ house.mpesa_paybill_business_no if house else '' }}">
+                        </div>
+                        <div class="form-group">
+                            <label for="mpesa_paybill_account_no" class="form-label">Default Account Number Prefix</label>
+                            <input type="text" id="mpesa_paybill_account_no" name="mpesa_paybill_account_no" class="form-input" placeholder="e.g. ANDRADE-" value="{{ house.mpesa_paybill_account_no if house else '' }}">
+                        </div>
+                    </div>
+                </div>
+
+                {% if house and house.image_list %}
+                <div style="margin-top: 1.5rem;">
+                    <h4 style="font-size: 1rem; margin-bottom: 0.75rem;">Existing Property Photos</h4>
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
+                        {% for image in house.image_list %}
+                            <img src="{{ url_for('static', filename='uploads/' ~ image) }}" alt="{{ house.house_name }}" style="width: 100px; height: 80px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-color);">
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem;">
+                    <a href="/landlord/dashboard" class="btn-secondary">Cancel</a>
+                    <button type="submit" class="btn-primary">{{ 'Update Property' if house else 'Save Property Listing' }}</button>
+                </div>
+            </form>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- Switch Payment fields helper -->
+<script>
+    function togglePaymentInputs(value) {
+        const tillFields = document.getElementById('till-fields');
+        const paybillFields = document.getElementById('paybill-fields');
+        const tillInput = document.getElementById('mpesa_till_number');
+        const paybillBusiness = document.getElementById('mpesa_paybill_business_no');
+        const paybillAccount = document.getElementById('mpesa_paybill_account_no');
+
+        if (value === 'till') {
+            tillFields.style.display = 'block';
+            paybillFields.style.display = 'none';
+            tillInput.required = true;
+            paybillBusiness.required = false;
+            paybillAccount.required = false;
+        } else {
+            tillFields.style.display = 'none';
+            paybillFields.style.display = 'grid';
+            tillInput.required = false;
+            paybillBusiness.required = true;
+            paybillAccount.required = true;
+        }
+    }
+    
+    function toggleUnitTypeOther(value) {
+        const otherContainer = document.getElementById('unit_type_other_container');
+        const otherInput = document.getElementById('unit_type_other');
+        if (value === 'other') {
+            otherContainer.style.display = 'block';
+            otherInput.required = true;
+        } else {
+            otherContainer.style.display = 'none';
+            otherInput.required = false;
+        }
+    }
+
+    // Leaflet Interactive Map Script
+    let map, marker;
+    
+    function initMap() {
+        const latInput = document.getElementById('latitude');
+        const lonInput = document.getElementById('longitude');
+        
+        let initialLat = parseFloat(latInput.value);
+        let initialLon = parseFloat(lonInput.value);
+        
+        const hasCoords = !isNaN(initialLat) && !isNaN(initialLon);
+        
+        // Default to Nairobi center if coordinates don't exist
+        const centerLat = hasCoords ? initialLat : -1.2921;
+        const centerLon = hasCoords ? initialLon : 36.8219;
+        const zoomLevel = hasCoords ? 15 : 12;
+        
+        map = L.map('registration-map').setView([centerLat, centerLon], zoomLevel);
+        
+        // CartoDB Dark Matter map tile layer matching the platform aesthetic
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+            subdomains: 'abcd',
+            maxZoom: 20
+        }).addTo(map);
+        
+        if (hasCoords) {
+            marker = L.marker([initialLat, initialLon], { draggable: true }).addTo(map);
+            bindMarkerEvents(marker);
+        }
+        
+        // Click to place / move pin
+        map.on('click', (e) => {
+            const lat = e.latlng.lat;
+            const lon = e.latlng.lng;
+            
+            latInput.value = lat.toFixed(6);
+            lonInput.value = lon.toFixed(6);
+            
+            if (marker) {
+                marker.setLatLng(e.latlng);
+            } else {
+                marker = L.marker(e.latlng, { draggable: true }).addTo(map);
+                bindMarkerEvents(marker);
+            }
+            
+            reverseGeocode(lat, lon);
+        });
+    }
+    
+    function bindMarkerEvents(m) {
+        m.on('dragend', (e) => {
+            const position = marker.getLatLng();
+            document.getElementById('latitude').value = position.lat.toFixed(6);
+            document.getElementById('longitude').value = position.lng.toFixed(6);
+            reverseGeocode(position.lat, position.lng);
+        });
+    }
+    
+    function reverseGeocode(lat, lon) {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&addressdetails=1`;
+        
+        fetch(url, {
+            headers: {
+                'Accept-Language': 'en'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data && data.address) {
+                const addr = data.address;
+                
+                // Update country
+                if (addr.country) {
+                    document.getElementById('country').value = addr.country;
+                }
+                
+                // Update county (OSM state/county/region)
+                let countyVal = addr.county || addr.state || addr.region || '';
+                countyVal = countyVal.replace(/\s*County\s*/gi, '');
+                if (countyVal) {
+                    document.getElementById('county').value = countyVal;
+                }
+                
+                // Update subcounty (suburb/city_district/town/village)
+                let subcountyVal = addr.suburb || addr.city_district || addr.town || addr.village || addr.municipality || '';
+                if (subcountyVal) {
+                    document.getElementById('subcounty').value = subcountyVal;
+                }
+                
+                // Update specific location
+                let locParts = [];
+                if (addr.road) locParts.push(addr.road);
+                if (addr.neighbourhood) locParts.push(addr.neighbourhood);
+                if (addr.building) locParts.push(addr.building);
+                else if (addr.house_number) locParts.push(addr.house_number);
+                
+                let locVal = locParts.join(', ');
+                if (!locVal) {
+                    locVal = data.display_name ? data.display_name.split(',')[0] : '';
+                }
+                if (locVal) {
+                    document.getElementById('specific_location').value = locVal;
+                }
+            }
+        })
+        .catch(err => console.error("Error geocoding location:", err));
+    }
+    
+    function setupMapSearch() {
+        const searchBtn = document.getElementById('map-search-btn');
+        const searchInput = document.getElementById('map-search-input');
+        
+        searchBtn.addEventListener('click', () => {
+            const query = searchInput.value.trim();
+            if (!query) return;
+            
+            const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`;
+            
+            fetch(url)
+            .then(res => res.json())
+            .then(data => {
+                if (data && data.length > 0) {
+                    const result = data[0];
+                    const lat = parseFloat(result.lat);
+                    const lon = parseFloat(result.lon);
+                    
+                    map.setView([lat, lon], 15);
+                    
+                    document.getElementById('latitude').value = lat.toFixed(6);
+                    document.getElementById('longitude').value = lon.toFixed(6);
+                    
+                    if (marker) {
+                        marker.setLatLng([lat, lon]);
+                    } else {
+                        marker = L.marker([lat, lon], { draggable: true }).addTo(map);
+                        bindMarkerEvents(marker);
+                    }
+                    
+                    reverseGeocode(lat, lon);
+                } else {
+                    alert("Location not found. Please clarify your search keywords.");
+                }
+            })
+            .catch(err => console.error("Error searching location:", err));
+        });
+        
+        // Trigger on Enter key
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                searchBtn.click();
+            }
+        });
+    }
+
+    // Trigger on load
+    document.addEventListener('DOMContentLoaded', () => {
+        togglePaymentInputs(document.getElementById('payment_type').value);
+        toggleUnitTypeOther(document.getElementById('unit_type').value);
+        initMap();
+        setupMapSearch();
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ house.house_name }} - Andrade Housing{% endblock %}
+
+{% block content %}
+<!-- Leaflet Map CSS & JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<div style="margin-bottom: 2rem;">
+    <a href="/tenant/explore" style="color: var(--text-secondary); font-weight: 500;">← Back to Property Catalog</a>
+</div>
+
+<div class="details-layout">
+    <!-- Left Column: Visual gallery and info -->
+    <div style="display: flex; flex-direction: column; gap: 2rem;">
+        <div class="details-gallery">
+            {% if house.image_list and house.image_list[0] != 'default_house.jpg' %}
+                <img id="main-gallery-img" src="{{ url_for('static', filename='uploads/' ~ house.image_list[0]) }}" alt="{{ house.house_name }}">
+            {% else %}
+                <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background: linear-gradient(135deg, #1e1b4b, #312e81); color: var(--text-secondary); font-size: 1.5rem; font-weight: bold;">
+                    🏢 No Property Media Uploaded
+                </div>
+            {% endif %}
+        </div>
+
+        {% if house.image_list|length > 1 %}
+        <div style="display: flex; gap: 0.75rem; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 1rem; padding-bottom: 0.5rem;">
+            {% for image in house.image_list %}
+                <img src="{{ url_for('static', filename='uploads/' ~ image) }}" alt="{{ house.house_name }}" style="width: 100px; height: 80px; object-fit: cover; flex-shrink: 0; border-radius: 8px; border: 1px solid var(--border-color); cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.05)';" onmouseout="this.style.transform='scale(1)';" onclick="document.getElementById('main-gallery-img').src=this.src;">
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="glass-card">
+            <h1 style="font-size: 2.25rem; margin-bottom: 0.5rem; font-family: var(--font-heading);">{{ house.house_name }}</h1>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; margin-bottom: 1.5rem;">
+                <span class="status-pill {{ house.status }}">{{ house.status }}</span>
+                <span style="font-size: 0.8rem; background: rgba(99, 102, 241, 0.15); color: #a5b4fc; padding: 0.25rem 0.75rem; border-radius: 50px; font-weight: 600; text-transform: capitalize;">{{ house.unit_type }}</span>
+                <span style="color: var(--text-secondary); font-size: 0.9rem;">Listed under Landlord: <strong>{{ house.landlord.username }}</strong> (📧 {{ house.landlord.email }} {% if house.landlord.phone_number %}| 📞 {{ house.landlord.phone_number }}{% endif %})</span>
+            </div>
+
+            <div style="border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+                <h3 style="font-size: 1.25rem; margin-bottom: 0.75rem; font-family: var(--font-heading);">Property Description</h3>
+                <p style="color: var(--text-secondary); line-height: 1.7; font-size: 0.95rem;">
+                    This premium property is fully integrated with the Andrade Housing multi-tenant ecosystem. It features modern architectural elements, high-speed accessibility, and direct support lines. By renting this house, you gain instant access to dedicated site caretakers who resolve maintenance tickets reported on-platform.
+                </p>
+            </div>
+        </div>
+
+        <!-- Property Location & Map Card -->
+        {% if house.latitude and house.longitude %}
+        <div class="glass-card">
+            <h3 style="font-size: 1.25rem; margin-bottom: 1rem; font-family: var(--font-heading); display: flex; align-items: center; gap: 0.5rem;">
+                📍 Property Location
+            </h3>
+            <div style="margin-bottom: 1rem; font-size: 0.95rem; color: var(--text-secondary);">
+                <strong>Address:</strong> {{ house.specific_location or 'N/A' }}, {{ house.subcounty or 'N/A' }}, {{ house.county or 'N/A' }}, {{ house.country or 'Kenya' }}
+            </div>
+            
+            <!-- Map container -->
+            <div id="detail-map" style="height: 300px; border-radius: 12px; border: 1px solid var(--border-color); z-index: 1;"></div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Right Column: Financial allocation & caretaker details -->
+    <div style="display: flex; flex-direction: column; gap: 2rem;">
+        <!-- Pricing Card -->
+        <div class="glass-card" style="border-color: rgba(99, 102, 241, 0.25);">
+            <div class="stat-label">Monthly Rental Rate</div>
+            <div class="house-price" style="font-size: 2.5rem; margin-bottom: 0.25rem;">
+                KES {{ "{:,.2f}".format(house.price) }}
+            </div>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 2rem;">Inclusive of service fees and maintenance coverage.</p>
+            
+            {% if house.status == 'vacant' %}
+                {% if session.get('user_id') %}
+                    {% if session.get('role') == 'tenant' %}
+                        <a href="/tenant/pay-rent/{{ house.id }}" class="btn-primary" style="width: 100%; justify-content: center; padding: 1rem; font-size: 1.05rem;">
+                            Proceed to Allocation 💳
+                        </a>
+                    {% else %}
+                        <div style="text-align: center; color: var(--warning); font-size: 0.9rem; font-weight: 500;">
+                            Only Tenant accounts can lease properties.
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <a href="/auth/login" class="btn-primary" style="width: 100%; justify-content: center; padding: 1rem; font-size: 1.05rem;">
+                        Sign In to Rent ➔
+                    </a>
+                {% endif %}
+            {% else %}
+                {% if session.get('user_id') and house.tenant_id == session.get('user_id') %}
+                    <div style="background: rgba(16, 185, 129, 0.05); border: 1px solid var(--success); border-radius: 8px; padding: 1rem; text-align: center; margin-bottom: 1rem;">
+                        <span style="color: var(--success); font-weight: 600; display: block; font-size: 0.95rem; margin-bottom: 0.25rem;">✓ Rented by You</span>
+                        <span style="font-size: 0.8rem; color: var(--text-secondary);">Your tenancy is active. You can report issues or view payment receipts.</span>
+                    </div>
+                    <a href="/tenant/report-issue" class="btn-secondary" style="width: 100%; justify-content: center;">
+                        Report Maintenance Issue 🛠️
+                    </a>
+                {% else %}
+                    <button class="btn-secondary" style="width: 100%; cursor: not-allowed; opacity: 0.6;" disabled>
+                        Currently Occupied 🔴
+                    </button>
+                {% endif %}
+            {% endif %}
+        </div>
+
+        <!-- Caretaker Card -->
+        <div class="glass-card">
+            <h3 style="font-size: 1.25rem; margin-bottom: 1.25rem; font-family: var(--font-heading);">Site Caretaker</h3>
+            {% if house.caretaker %}
+                <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+                    <div style="background: rgba(255,255,255,0.05); width: 45px; height: 45px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.2rem;">
+                        👤
+                    </div>
+                    <div>
+                        <h4 style="font-size: 1rem; color: var(--text-primary);">{{ house.caretaker.username }}</h4>
+                        <p style="color: var(--text-muted); font-size: 0.8rem;">Assigned supervisor</p>
+                    </div>
+                </div>
+                <div style="font-size: 0.85rem; color: var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                    <p style="margin-bottom: 0.5rem;">📧 Email: {{ house.caretaker.email }}</p>
+                    <p style="margin-bottom: 0.5rem;">📞 Phone: {{ house.caretaker.phone_number or 'N/A' }}</p>
+                    <p style="color: var(--text-muted);">Please contact your caretaker for physical key transfers and room walk-through inspections.</p>
+                </div>
+            {% else %}
+                <p style="color: var(--text-secondary); font-size: 0.9rem; font-style: italic;">
+                    No caretaker currently assigned to this house. Direct inquiries to the landlord.
+                </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if house.latitude and house.longitude %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const lat = parseFloat("{{ house.latitude }}");
+        const lon = parseFloat("{{ house.longitude }}");
+        
+        if (!isNaN(lat) && !isNaN(lon)) {
+            const map = L.map('detail-map').setView([lat, lon], 14);
+            
+            // CartoDB Dark Matter tiles matching platform style
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                subdomains: 'abcd',
+                maxZoom: 20
+            }).addTo(map);
+            
+            const marker = L.marker([lat, lon]).addTo(map);
+            const popupTitle = {{ house.house_name|tojson }};
+            const popupLocation = {{ (house.specific_location or 'N/A')|tojson }};
+            marker.bindPopup(`<b>${popupTitle}</b><br>${popupLocation}`).openPopup();
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

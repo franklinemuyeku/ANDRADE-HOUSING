@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+
+{% block title %}Helpdesk Queue - Admin - Andrade Housing{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <h3 class="sidebar-title">Global Governance</h3>
+        <ul class="sidebar-menu">
+            <li><a href="/admin/dashboard" class="sidebar-link">📊 System Analytics</a></li>
+            <li><a href="/admin/manage-users" class="sidebar-link">👥 Manage Users</a></li>
+            <li><a href="/admin/view-properties" class="sidebar-link">🏢 Properties Compliance</a></li>
+            <li><a href="/admin/support-tickets" class="sidebar-link active">✉ Helpdesk Queue</a></li>
+        </ul>
+    </aside>
+
+    <!-- Main Section -->
+    <section>
+        <div style="margin-bottom: 2rem;">
+            <h2 style="font-size: 2rem; margin-bottom: 0.5rem; font-family: var(--font-heading);">System Helpdesk Support Queue</h2>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">Review, resolve, and audit help desk claims submitted by platform landlords</p>
+        </div>
+
+        <div class="glass-card" style="padding: 1.5rem;">
+            <h3 style="font-size: 1.25rem; margin-bottom: 1.5rem;">Support Tickets Queue</h3>
+
+            <div class="table-container">
+                <table class="custom-table">
+                    <thead>
+                        <tr>
+                            <th>Ticket ID</th>
+                            <th>Landlord Name</th>
+                            <th>Subject</th>
+                            <th>Description</th>
+                            <th>Date Filed</th>
+                            <th>Resolution status</th>
+                            <th style="text-align: center;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if tickets %}
+                            {% for ticket in tickets %}
+                                <tr>
+                                    <td style="font-weight: bold; color: var(--primary);">#{{ ticket.id }}</td>
+                                    <td style="font-weight: 600;">{{ ticket.landlord.username }}</td>
+                                    <td style="font-weight: 500;">{{ ticket.ticket_subject }}</td>
+                                    <td style="max-width: 300px; color: var(--text-secondary); font-size: 0.85rem; line-height: 1.4;">
+                                        {{ ticket.ticket_body }}
+                                    </td>
+                                    <td style="font-size: 0.8rem; color: var(--text-muted);">
+                                        {{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}
+                                    </td>
+                                    <td>
+                                        <span class="status-pill {{ 'open' if ticket.resolution_status == 'open' else 'resolved' }}">
+                                            {{ ticket.resolution_status }}
+                                        </span>
+                                    </td>
+                                    <td style="text-align: center;">
+                                        {% if ticket.resolution_status == 'open' %}
+                                            <button onclick="resolveSupportTicket({{ ticket.id }}, this)" class="btn-primary" style="font-size: 0.8rem; padding: 0.4rem 0.8rem;">
+                                                Resolve Claim
+                                            </button>
+                                        {% else %}
+                                            <button class="btn-secondary" style="font-size: 0.8rem; padding: 0.4rem 0.8rem; cursor: not-allowed; opacity: 0.6;" disabled>
+                                                Resolved
+                                            </button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: var(--text-secondary); padding: 3rem;">
+                                    No support tickets registered.
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

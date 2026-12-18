@@ -1,0 +1,260 @@
+{% extends 'base.html' %}
+
+{% block title %}Explore Properties - Andrade Housing{% endblock %}
+
+{% block content %}
+<section style="margin-bottom: 3rem;">
+    <div style="margin-bottom: 2.5rem; text-align: center;">
+        <h1 style="font-size: 2.5rem; margin-bottom: 0.5rem; font-family: var(--font-heading); background: linear-gradient(to right, #fff, #a5b4fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+            Find Your Dream Home
+        </h1>
+        <p style="color: var(--text-secondary); max-width: 600px; margin: 0 auto;">
+            Browse vacant housing units listed by independent landlords. View specific details, pricing structures, and make instant allocations using M-Pesa payment flows.
+        </p>
+    </div>
+
+    <!-- Search / Filter bar -->
+    <div class="glass-card" style="padding: 1.5rem; margin-bottom: 3rem;">
+        <form action="/tenant/explore" method="GET" style="display: flex; flex-direction: column; gap: 1.25rem;">
+            <!-- Row 1 -->
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 2; min-width: 250px; margin-bottom: 0;">
+                    <label for="search" class="form-label">Search Property Name</label>
+                    <input type="text" id="search" name="search" class="form-input" value="{{ search_query }}" placeholder="e.g. Bonny's House...">
+                </div>
+                
+                <div class="form-group" style="flex: 1; min-width: 150px; margin-bottom: 0;">
+                    <label for="price_max" class="form-label">Maximum Price (KES)</label>
+                    <input type="number" id="price_max" name="price_max" class="form-input" value="{{ price_max }}" placeholder="e.g. 30000">
+                </div>
+
+                <div class="form-group" style="flex: 1; min-width: 150px; margin-bottom: 0;">
+                    <label for="status" class="form-label">Availability</label>
+                    <select id="status" name="status" class="form-input">
+                        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Listings</option>
+                        <option value="vacant" {% if status_filter == 'vacant' %}selected{% endif %}>Vacant Only</option>
+                        <option value="occupied" {% if status_filter == 'occupied' %}selected{% endif %}>Occupied Only</option>
+                    </select>
+                </div>
+            </div>
+            
+            <!-- Row 2: Location Hierarchical Cascades -->
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+                <div class="form-group" style="flex: 1; min-width: 150px; margin-bottom: 0;">
+                    <label for="filter_country" class="form-label">Country</label>
+                    <select id="filter_country" name="country" class="form-input">
+                        <option value="all">All Countries</option>
+                    </select>
+                </div>
+                
+                <div class="form-group" style="flex: 1; min-width: 150px; margin-bottom: 0;">
+                    <label for="filter_county" class="form-label">County</label>
+                    <select id="filter_county" name="county" class="form-input">
+                        <option value="all">All Counties</option>
+                    </select>
+                </div>
+
+                <div class="form-group" style="flex: 1; min-width: 150px; margin-bottom: 0;">
+                    <label for="filter_subcounty" class="form-label">Sub-County</label>
+                    <select id="filter_subcounty" name="subcounty" class="form-input">
+                        <option value="all">All Sub-Counties</option>
+                    </select>
+                </div>
+
+                <div class="form-group" style="flex: 1; min-width: 150px; margin-bottom: 0;">
+                    <label for="filter_area" class="form-label">Area / Specific Place</label>
+                    <select id="filter_area" name="area" class="form-input">
+                        <option value="all">All Areas</option>
+                    </select>
+                </div>
+
+                <div style="display: flex; gap: 0.5rem; margin-bottom: 0;">
+                    <button type="submit" class="btn-primary" style="padding: 0.75rem 1.5rem; height: 42px;">
+                        Apply Filters
+                    </button>
+                    <a href="/tenant/explore" class="btn-secondary" style="padding: 0.75rem 1.5rem; height: 42px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;">
+                        Reset
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Listings Grid -->
+    <div class="house-grid">
+        {% if houses %}
+            {% for house in houses %}
+                <div class="house-card">
+                    <div class="house-img-container">
+                        {% if house.image_filename != 'default_house.jpg' %}
+                            <img src="{{ url_for('static', filename='uploads/' ~ house.image_filename) }}" alt="{{ house.house_name }}" class="house-img">
+                        {% else %}
+                            <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background: linear-gradient(135deg, #1e1b4b, #312e81); color: var(--text-secondary); font-weight: 500;">
+                                No Photo Uploaded
+                            </div>
+                        {% endif %}
+                        <span class="house-badge {{ house.status }}">{{ house.status }}</span>
+                    </div>
+                    <div class="house-content">
+                        <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--primary); font-weight: 700; margin-bottom: 0.3rem;">
+                            {{ house.unit_type|capitalize }}
+                        </div>
+                        <h3 class="house-name">{{ house.house_name }}</h3>
+                        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.35rem;">
+                            📍 <span>{% if house.county %}{{ house.specific_location or 'N/A' }}, {{ house.subcounty or 'N/A' }}, {{ house.county }}{% else %}Location unspecified{% endif %}</span>
+                        </div>
+                        <div class="house-price">
+                            KES {{ "{:,.2f}".format(house.price) }} <span>/ month</span>
+                        </div>
+                        <div style="margin-bottom: 1.25rem; font-size: 0.9rem; color: var(--text-secondary);">
+                            Managed by landlord <strong>{{ house.landlord.username }}</strong>
+                        </div>
+                        
+                        <div class="house-info-row">
+                            <span>
+                                {% if house.caretaker %}
+                                    Caretaker: {{ house.caretaker.username }}
+                                {% else %}
+                                    No caretaker assigned
+                                {% endif %}
+                            </span>
+                            <span>
+                                {% if house.status == 'occupied' %}
+                                    Rented 🔴
+                                {% else %}
+                                    Available 🟢
+                                {% endif %}
+                            </span>
+                        </div>
+                        
+                        <a href="/tenant/house-detail/{{ house.id }}" class="btn-primary" style="margin-top: 1.5rem; justify-content: center; width: 100%;">
+                            {% if house.status == 'occupied' %}
+                                View Details
+                            {% else %}
+                                Rent Now ➔
+                            {% endif %}
+                        </a>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="glass-card" style="grid-column: 1 / -1; text-align: center; padding: 4rem 2rem;">
+                <p style="color: var(--text-secondary); font-size: 1.1rem;">No properties match your filter selection.</p>
+                <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.5rem;">Try clearing the search box or selecting "All Listings".</p>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Hierarchical Cascading Locations Script -->
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const countrySelect = document.getElementById('filter_country');
+        const countySelect = document.getElementById('filter_county');
+        const subcountySelect = document.getElementById('filter_subcounty');
+        const areaSelect = document.getElementById('filter_area');
+
+        // Retrieve active values from URL query parameters to preserve search state
+        const urlParams = new URLSearchParams(window.location.search);
+        const activeCountry = urlParams.get('country') || 'all';
+        const activeCounty = urlParams.get('county') || 'all';
+        const activeSubcounty = urlParams.get('subcounty') || 'all';
+        const activeArea = urlParams.get('area') || 'all';
+
+        let locationData = {};
+
+        // Fetch location metadata hierarchy
+        fetch('/api/locations')
+            .then(res => res.json())
+            .then(data => {
+                locationData = data;
+                populateCountries();
+            })
+            .catch(err => console.error("Error fetching locations structure:", err));
+
+        function populateCountries() {
+            countrySelect.innerHTML = '<option value="all">All Countries</option>';
+            Object.keys(locationData).forEach(country => {
+                const opt = document.createElement('option');
+                opt.value = country;
+                opt.textContent = country;
+                if (country === activeCountry) opt.selected = true;
+                countrySelect.appendChild(opt);
+            });
+            populateCounties();
+        }
+
+        function populateCounties() {
+            countySelect.innerHTML = '<option value="all">All Counties</option>';
+            subcountySelect.innerHTML = '<option value="all">All Sub-Counties</option>';
+            areaSelect.innerHTML = '<option value="all">All Areas</option>';
+
+            const selectedCountry = countrySelect.value;
+            if (selectedCountry === 'all' || !locationData[selectedCountry]) {
+                return;
+            }
+
+            Object.keys(locationData[selectedCountry]).forEach(county => {
+                const opt = document.createElement('option');
+                opt.value = county;
+                opt.textContent = county;
+                if (county === activeCounty) opt.selected = true;
+                countySelect.appendChild(opt);
+            });
+            populateSubcounties();
+        }
+
+        function populateSubcounties() {
+            subcountySelect.innerHTML = '<option value="all">All Sub-Counties</option>';
+            areaSelect.innerHTML = '<option value="all">All Areas</option>';
+
+            const selectedCountry = countrySelect.value;
+            const selectedCounty = countySelect.value;
+
+            if (selectedCountry === 'all' || selectedCounty === 'all' || 
+                !locationData[selectedCountry] || !locationData[selectedCountry][selectedCounty]) {
+                return;
+            }
+
+            Object.keys(locationData[selectedCountry][selectedCounty]).forEach(subcounty => {
+                const opt = document.createElement('option');
+                opt.value = subcounty;
+                opt.textContent = subcounty;
+                if (subcounty === activeSubcounty) opt.selected = true;
+                subcountySelect.appendChild(opt);
+            });
+            populateAreas();
+        }
+
+        function populateAreas() {
+            areaSelect.innerHTML = '<option value="all">All Areas</option>';
+
+            const selectedCountry = countrySelect.value;
+            const selectedCounty = countySelect.value;
+            const selectedSubcounty = subcountySelect.value;
+
+            if (selectedCountry === 'all' || selectedCounty === 'all' || selectedSubcounty === 'all' ||
+                !locationData[selectedCountry] || !locationData[selectedCountry][selectedCounty] || 
+                !locationData[selectedCountry][selectedCounty][selectedSubcounty]) {
+                return;
+            }
+
+            const areas = locationData[selectedCountry][selectedCounty][selectedSubcounty];
+            areas.forEach(area => {
+                if (area) {
+                    const opt = document.createElement('option');
+                    opt.value = area;
+                    opt.textContent = area;
+                    if (area === activeArea) opt.selected = true;
+                    areaSelect.appendChild(opt);
+                }
+            });
+        }
+
+        // Bind event listeners
+        countrySelect.addEventListener('change', populateCounties);
+        countySelect.addEventListener('change', populateSubcounties);
+        subcountySelect.addEventListener('change', populateAreas);
+    });
+</script>
+{% endblock %}

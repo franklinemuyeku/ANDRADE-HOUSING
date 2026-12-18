@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+
+{% block title %}My Tenancy - Andrade Housing{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+    <h2 style="font-size: 2rem; margin-bottom: 0.5rem; font-family: var(--font-heading);">My Tenancy Portal</h2>
+    <p style="color: var(--text-secondary); font-size: 0.95rem;">Manage active leases, view billing targets, and inspect service ticket timelines</p>
+</div>
+
+{% if houses %}
+    <div class="split-grid" style="gap: 2.5rem;">
+        <!-- Left: Active lease information -->
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        {% for leased_house in houses %}
+        <div class="glass-card" style="border-color: rgba(16, 185, 129, 0.25);">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-color); padding-bottom: 1.25rem; margin-bottom: 1.5rem;">
+                <div>
+                    <span class="status-pill success" style="margin-bottom: 0.5rem;">Active Lease</span>
+                    <h3 style="font-size: 1.75rem; font-family: var(--font-heading);">{{ leased_house.house_name }}</h3>
+                </div>
+                <div style="text-align: right;">
+                    <span style="font-size: 0.85rem; color: var(--text-muted);">Monthly price</span>
+                    <div style="font-size: 1.5rem; font-weight: 800; color: var(--primary);">KES {{ "{:,.2f}".format(leased_house.price) }}</div>
+                </div>
+            </div>
+
+            <!-- Landlord and caretaker information -->
+            <div style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 2rem;">
+                <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; font-size: 0.95rem;">
+                    <span style="color: var(--text-secondary);">Landlord:</span>
+                    <strong style="color: var(--text-primary);">
+                        {{ leased_house.landlord.username }} (Email: {{ leased_house.landlord.email }} | Phone: {{ leased_house.landlord.phone_number or 'N/A' }})
+                    </strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; font-size: 0.95rem;">
+                    <span style="color: var(--text-secondary);">Assigned Caretaker:</span>
+                    <strong style="color: var(--text-primary);">
+                        {% if leased_house.caretaker %}
+                            {{ leased_house.caretaker.username }} (Email: {{ leased_house.caretaker.email }} | Phone: {{ leased_house.caretaker.phone_number or 'N/A' }})
+                        {% else %}
+                            No caretaker assigned
+                        {% endif %}
+                    </strong>
+                </div>
+            </div>
+
+            <!-- Action buttons -->
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <a href="/tenant/pay-rent/{{ leased_house.id }}" class="btn-primary" style="flex: 1; justify-content: center;">
+                    Pay Next Rent 💳
+                </a>
+                <a href="/tenant/report-issue" class="btn-secondary" style="flex: 1; justify-content: center; gap: 0.5rem;">
+                    Report Issue 🛠️
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+        </div>
+
+        <!-- Right: Maintenance tickets history -->
+        <div class="glass-card" style="max-height: 550px; overflow-y: auto;">
+            <h3 style="font-size: 1.25rem; margin-bottom: 1.5rem; font-family: var(--font-heading);">Your Service Tickets</h3>
+            
+            {% if issues %}
+                <div style="display: flex; flex-direction: column; gap: 1rem;">
+                    {% for issue in issues %}
+                        <div style="padding: 1rem; border: 1px solid var(--border-color); border-radius: 8px; background: rgba(255,255,255,0.01);">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                                <span style="font-weight: bold; color: var(--primary); font-size: 0.85rem;">Ticket #{{ issue.id }}</span>
+                                <span class="status-pill {{ issue.tracking_status|replace(' ', '_') }}">
+                                    {{ issue.tracking_status }}
+                                </span>
+                            </div>
+                            <p style="color: var(--text-primary); font-size: 0.9rem; margin-bottom: 0.5rem;">
+                                {{ issue.text_content }}
+                            </p>
+                            <span style="font-size: 0.75rem; color: var(--text-muted);">
+                                Filed on: {{ issue.timestamp.strftime('%Y-%m-%d %H:%M') }}
+                            </span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div style="text-align: center; padding: 2rem; color: var(--text-muted); font-style: italic;">
+                    No maintenance issues reported for this tenancy yet.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Rent Payment History -->
+    <div class="glass-card" style="margin-top: 2.5rem; padding: 2rem;">
+        <h3 style="font-size: 1.5rem; margin-bottom: 1.5rem; font-family: var(--font-heading);">📜 Rent Payment History</h3>
+        <div class="table-container">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Date & Time</th>
+                        <th>Amount Paid</th>
+                        <th>Transaction Code</th>
+                        <th>Payer Mobile</th>
+                        <th>Payment Mode</th>
+                        <th>Receipt Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if payments %}
+                        {% for payment in payments %}
+                            <tr>
+                                <td>{{ payment.payment_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td style="font-weight: bold; color: var(--success);">KES {{ "{:,.2f}".format(payment.amount) }}</td>
+                                <td style="font-family: monospace; font-size: 1rem; color: var(--primary);">{{ payment.transaction_code }}</td>
+                                <td>{{ payment.phone_number or 'N/A' }}</td>
+                                <td style="text-transform: capitalize;">M-Pesa ({{ payment.payment_type }})</td>
+                                <td>
+                                    <a href="/tenant/receipt/{{ payment.id }}" class="btn-secondary" style="padding: 0.4rem 1rem; font-size: 0.85rem;">View Receipt 📄</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: var(--text-muted); font-style: italic;">
+                                No payments recorded yet.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% else %}
+    <div class="glass-card" style="text-align: center; padding: 4rem 2rem; max-width: 600px; margin: 0 auto;">
+        <div style="font-size: 3rem; margin-bottom: 1rem;">🏠</div>
+        <h3 style="font-size: 1.5rem; margin-bottom: 0.5rem; font-family: var(--font-heading);">No Active Lease Found</h3>
+        <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 2rem;">
+            You have not rented any housing unit on this platform yet. Explore available vacancies to lease a property.
+        </p>
+        <a href="/tenant/explore" class="btn-primary">Explore Available Houses</a>
+    </div>
+{% endif %}
+{% endblock %}

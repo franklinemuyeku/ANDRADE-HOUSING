@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Andrade Housing System{% endblock %}</title>
+    <!-- CSS styles -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Navigation Header -->
+        <header class="navbar-container">
+            <nav class="navbar">
+                <a href="/" class="navbar-brand">
+                    <img src="{{ url_for('static', filename='logo.png') }}" alt="Andrade Housing Logo" class="navbar-logo">
+                    <span>Andrade Housing</span>
+                </a>
+                <button type="button" class="nav-toggle" onclick="toggleMobileNav()" aria-label="Toggle Navigation">☰</button>
+                <ul class="navbar-links" id="navbar-links">
+                    <li><a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">Home</a></li>
+                    <li><a href="/tenant/explore"
+                            class="nav-link {% if request.path.startswith('/tenant/explore') or request.path.startswith('/tenant/house-detail') %}active{% endif %}">Explore
+                            Houses</a></li>
+
+                    {% if session.get('user_id') %}
+                    {% set role = session.get('role') %}
+                    {% if role == 'tenant' %}
+                    <li><a href="/tenant/my-house"
+                            class="nav-link {% if request.path.startswith('/tenant/my-house') %}active{% endif %}">My Tenancy</a>
+                    </li>
+                    <li><a href="/tenant/report-issue"
+                            class="nav-link {% if request.path.startswith('/tenant/report-issue') %}active{% endif %}">Report
+                            Issue</a></li>
+                    {% elif role == 'landlord' %}
+                    <li><a href="/landlord/dashboard"
+                            class="nav-link {% if request.path.startswith('/landlord/dashboard') %}active{% endif %}">Dashboard</a>
+                    </li>
+                    <li><a href="/landlord/manage-houses"
+                            class="nav-link {% if request.path.startswith('/landlord/manage-houses') %}active{% endif %}">Manage
+                            Inventory</a></li>
+                    <li><a href="/landlord/caretakers"
+                            class="nav-link {% if request.path.startswith('/landlord/caretakers') %}active{% endif %}">Caretaker
+                            View</a></li>
+                    <li><a href="/landlord/issues"
+                            class="nav-link {% if request.path.startswith('/landlord/issues') %}active{% endif %}">Maintenance Issues</a></li>
+                    <li><a href="/landlord/contact-admin"
+                            class="nav-link {% if request.path.startswith('/landlord/contact-admin') %}active{% endif %}">Support
+                            Ticket</a></li>
+                    {% elif role == 'caretaker' %}
+                    <li><a href="/caretaker/dashboard"
+                            class="nav-link {% if request.path.startswith('/caretaker/dashboard') %}active{% endif %}">Dashboard</a>
+                    </li>
+                    <li><a href="/caretaker/issues"
+                            class="nav-link {% if request.path.startswith('/caretaker/issues') %}active{% endif %}">Maintenance
+                            Issues</a></li>
+                    {% elif role == 'admin' %}
+                    <li><a href="/admin/dashboard"
+                            class="nav-link {% if request.path.startswith('/admin/dashboard') %}active{% endif %}">Admin
+                            Dashboard</a></li>
+                    <li><a href="/admin/manage-users"
+                            class="nav-link {% if request.path.startswith('/admin/manage-users') %}active{% endif %}">Manage
+                            Users</a></li>
+                    <li><a href="/admin/view-properties"
+                            class="nav-link {% if request.path.startswith('/admin/view-properties') %}active{% endif %}">Properties</a>
+                    </li>
+                    <li><a href="/admin/support-tickets"
+                            class="nav-link {% if request.path.startswith('/admin/support-tickets') %}active{% endif %}">Tickets
+                            Queue</a></li>
+                    {% endif %}
+
+                    <li style="margin-left: 1rem; display: flex; align-items: center; gap: 0.75rem;">
+                        <span class="role-badge {{ role }}">{{ session.get('username') }} ({{ role }})</span>
+                        <a href="/auth/logout" class="nav-btn-secondary"
+                            style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Logout</a>
+                    </li>
+                    {% else %}
+                    <li><a href="/auth/login" class="nav-link">Login</a></li>
+                    <li><a href="/auth/register" class="nav-btn">Register</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </header>
+
+        <!-- Main Body Content -->
+        <main>
+            {% block content %}{% endblock %}
+        </main>
+
+        <!-- Footer -->
+        <footer>
+            <p>&copy; 2026 Andrade Housing. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <!-- UI Interactions Script -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+    <!-- Toast notifications loader -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            {% with messages = get_flashed_messages(with_categories = true) %}
+            {% if messages %}
+            {% for category, message in messages %}
+            showToast({{ message|tojson }}, {{ ('success' if category in ('message', 'success') else category)|tojson }});
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
+        });
+    </script>
+</body>
+</html>

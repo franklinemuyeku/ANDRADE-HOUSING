@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block title %}Contact Support - Andrade Housing{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <h3 class="sidebar-title">Landlord Portal</h3>
+        <ul class="sidebar-menu">
+            <li><a href="/landlord/dashboard" class="sidebar-link">📊 Portfolio Overview</a></li>
+            <li><a href="/landlord/manage-houses" class="sidebar-link">🏠 Manage Inventory</a></li>
+            <li><a href="/landlord/caretakers" class="sidebar-link">👥 Caretaker View</a></li>
+            <li><a href="/landlord/issues" class="sidebar-link">🛠️ Maintenance Queue</a></li>
+            <li><a href="/landlord/contact-admin" class="sidebar-link active">✉ Contact Support</a></li>
+        </ul>
+    </aside>
+
+    <!-- Main Section -->
+    <section>
+        <div style="margin-bottom: 2rem;">
+            <h2 style="font-size: 2rem; margin-bottom: 0.5rem; font-family: var(--font-heading);">Submit Support Claim</h2>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">Contact Andrade global administrator desk for assistance on system parameters, compliance checks, or billing inquiries</p>
+        </div>
+
+        <div class="split-grid">
+            <!-- Ticket creation Form -->
+            <div class="glass-card">
+                <h3 style="font-size: 1.25rem; margin-bottom: 1.5rem; font-family: var(--font-heading);">New Assistance Ticket</h3>
+                <form action="/landlord/contact-admin" method="POST">
+                    <div class="form-group">
+                        <label for="ticket_subject" class="form-label">Subject</label>
+                        <input type="text" id="ticket_subject" name="ticket_subject" class="form-input" placeholder="e.g. M-Pesa API Webhook Endpoint Failure" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="ticket_body" class="form-label">Detailed Description</label>
+                        <textarea id="ticket_body" name="ticket_body" class="form-input" placeholder="Please specify details regarding platform bugs, configuration issues, or user access adjustments..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 1rem;">
+                        Submit Ticket to Admin
+                    </button>
+                </form>
+            </div>
+
+            <!-- Existing tickets list -->
+            <div class="glass-card" style="max-height: 550px; overflow-y: auto;">
+                <h3 style="font-size: 1.25rem; margin-bottom: 1.5rem; font-family: var(--font-heading);">Your Submitted Tickets</h3>
+                
+                {% if tickets %}
+                    <div style="display: flex; flex-direction: column; gap: 1rem;">
+                        {% for ticket in tickets %}
+                            <div style="padding: 1rem; border: 1px solid var(--border-color); border-radius: 8px; background: rgba(255,255,255,0.01);">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                                    <span class="status-pill {{ 'open' if ticket.resolution_status == 'open' else 'resolved' }}">
+                                        {{ ticket.resolution_status }}
+                                    </span>
+                                    <span style="font-size: 0.8rem; color: var(--text-muted);">
+                                        {{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}
+                                    </span>
+                                </div>
+                                <h4 style="font-size: 1rem; color: var(--text-primary); margin-bottom: 0.25rem;">
+                                    {{ ticket.ticket_subject }}
+                                </h4>
+                                <p style="color: var(--text-secondary); font-size: 0.85rem; line-height: 1.4;">
+                                    {{ ticket.ticket_body }}
+                                </p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div style="text-align: center; padding: 2rem; color: var(--text-muted); font-style: italic;">
+                        No support tickets submitted yet.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

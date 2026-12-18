@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block title %}Andrade Housing System - Home{% endblock %}
+
+{% block content %}
+<section class="hero-section">
+    <img src="{{ url_for('static', filename='logo.png') }}" alt="Andrade Housing Logo" class="hero-logo">
+    <h1 class="hero-title">Discover Your Next Premium Rental Space</h1>
+    <p class="hero-subtitle">
+        Welcome to Andrade Housing, the ultimate multi-tenant platform coordinating seamless property allocations, direct maintenance tracking, and instant mobile payment processes.
+    </p>
+    <div class="hero-actions">
+        <a href="/tenant/explore" class="btn-primary">Browse Properties 🔍</a>
+        {% if not session.get('user_id') %}
+            <a href="/auth/register" class="btn-secondary">Join as Landlord / Tenant</a>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Vacant properties showcase -->
+<section style="margin-bottom: 5rem;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2rem;">
+        <div>
+            <h2 class="section-title" style="margin-bottom: 0.5rem;">Featured Vacant Units</h2>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">Explore verified properties ready for immediate tenancy</p>
+        </div>
+        <a href="/tenant/explore" style="color: var(--primary); font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+            View All Properties ➔
+        </a>
+    </div>
+
+    <div class="house-grid">
+        {% if houses %}
+            {% for house in houses %}
+                <div class="house-card">
+                    <div class="house-img-container">
+                        {% if house.image_filename != 'default_house.jpg' %}
+                            <img src="{{ url_for('static', filename='uploads/' ~ house.image_filename) }}" alt="{{ house.house_name }}" class="house-img">
+                        {% else %}
+                            <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background: linear-gradient(135deg, #1e1b4b, #312e81); color: var(--text-secondary); font-weight: 500;">
+                                No Photo Uploaded
+                            </div>
+                        {% endif %}
+                        <span class="house-badge vacant">Vacant</span>
+                    </div>
+                    <div class="house-content">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+                            <span style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--primary); font-weight: 700;">{{ house.unit_type|capitalize }}</span>
+                            {% if house.county %}
+                                <span style="font-size: 0.8rem; color: var(--text-muted);">📍 {{ house.subcounty or house.county }}</span>
+                            {% endif %}
+                        </div>
+                        <h3 class="house-name">{{ house.house_name }}</h3>
+                        <div class="house-price">
+                            KES {{ "{:,.2f}".format(house.price) }} <span>/ month</span>
+                        </div>
+                        <div class="house-info-row">
+                            <span>Landlord: {{ house.landlord.username }}</span>
+                            {% if house.caretaker %}
+                                <span>Caretaker: {{ house.caretaker.username }}</span>
+                            {% else %}
+                                <span>No Caretaker</span>
+                            {% endif %}
+                        </div>
+                        <a href="/tenant/house-detail/{{ house.id }}" class="btn-primary" style="margin-top: 1.5rem; justify-content: center;">
+                            View Property Details
+                        </a>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <!-- Mock visual showcase if database is empty -->
+            <div class="glass-card" style="grid-column: 1 / -1; text-align: center; padding: 4rem 2rem;">
+                <p style="color: var(--text-secondary); font-size: 1.1rem; margin-bottom: 1rem;">No properties listed in the system yet.</p>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Sign in as a Landlord to start listing your properties, or create a mock database using our seeded administrator account.</p>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- System Feature Breakdown Grid -->
+<section style="margin-bottom: 3rem;">
+    <h2 class="section-title">An Open Real Estate Ecosystem</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2rem; margin-top: 1rem;">
+        <div class="glass-card">
+            <div style="font-size: 2rem; margin-bottom: 1rem;">💰</div>
+            <h3 style="margin-bottom: 0.75rem;">Sleek Payments</h3>
+            <p style="color: var(--text-secondary); font-size: 0.9rem;">
+                Tenants utilize Kenya's leading mobile money channels (Lipa na M-Pesa Till/Paybill). Initiate instant STK push authorization prompts directly from the portal, or copy explicit paybill numbers.
+            </p>
+        </div>
+        
+        <div class="glass-card">
+            <div style="font-size: 2rem; margin-bottom: 1rem;">🛠️</div>
+            <h3 style="margin-bottom: 0.75rem;">Direct Ticketing</h3>
+            <p style="color: var(--text-secondary); font-size: 0.9rem;">
+                Maintenance issues go straight to caretakers responsible for that house. Flag tasks dynamically as Pending, In-Progress, or Resolved, keeping communication lines clear and efficient.
+            </p>
+        </div>
+        
+        <div class="glass-card">
+            <div style="font-size: 2rem; margin-bottom: 1rem;">📊</div>
+            <h3 style="margin-bottom: 0.75rem;">Portfolio Management</h3>
+            <p style="color: var(--text-secondary); font-size: 0.9rem;">
+                Landlords monitor operational efficiency, caretaker resolution speeds, occupancy parameters, and revenue tallies from a single unified diagnostic interface.
+            </p>
+        </div>
+    </div>
+</section>
+{% endblock %}

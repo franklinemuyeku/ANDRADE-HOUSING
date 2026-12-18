@@ -1,0 +1,282 @@
+{% extends 'base.html' %}
+
+{% block title %}Payment Receipt - Andrade Housing{% endblock %}
+
+{% block content %}
+<style>
+    .receipt-container {
+        max-width: 700px;
+        margin: 2rem auto;
+        width: 100%;
+    }
+    
+    .receipt-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+        backdrop-filter: blur(12px);
+        box-shadow: var(--shadow);
+        padding: 3rem;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .receipt-card::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 6px;
+        background: linear-gradient(95deg, var(--primary), var(--success));
+    }
+    
+    .receipt-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        border-bottom: 2px dashed var(--border-color);
+        padding-bottom: 2rem;
+        margin-bottom: 2rem;
+    }
+    
+    .receipt-logo {
+        font-family: var(--font-heading);
+        font-weight: 800;
+        font-size: 1.5rem;
+        background: linear-gradient(135deg, #a5b4fc, var(--primary));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    
+    .receipt-title {
+        font-size: 1.75rem;
+        font-family: var(--font-heading);
+        color: var(--text-primary);
+        text-align: right;
+    }
+    
+    .receipt-meta {
+        font-size: 0.9rem;
+        color: var(--text-secondary);
+        text-align: right;
+        margin-top: 0.5rem;
+    }
+    
+    .receipt-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2rem;
+        margin-bottom: 2.5rem;
+    }
+    
+    .info-section h4 {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.75rem;
+    }
+    
+    .info-section p {
+        font-size: 0.95rem;
+        color: var(--text-primary);
+        line-height: 1.5;
+    }
+    
+    .receipt-details-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 2.5rem;
+    }
+    
+    .receipt-details-table th {
+        text-align: left;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--border-color);
+    }
+    
+    .receipt-details-table td {
+        padding: 1.25rem 1rem;
+        border-bottom: 1px solid var(--border-color);
+        font-size: 0.95rem;
+    }
+    
+    .receipt-total-row {
+        background: rgba(255, 255, 255, 0.01);
+        font-weight: bold;
+    }
+    
+    .receipt-footer {
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 0.85rem;
+        border-top: 1px solid var(--border-color);
+        padding-top: 2rem;
+        margin-top: 2rem;
+    }
+    
+    @media print {
+        body {
+            background: white !important;
+            color: black !important;
+        }
+        header.navbar-container, footer, .btn-print-group, .back-link-container {
+            display: none !important;
+        }
+        main {
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        .receipt-container {
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        .receipt-card {
+            border: none !important;
+            box-shadow: none !important;
+            background: white !important;
+            color: black !important;
+            padding: 0 !important;
+            backdrop-filter: none !important;
+        }
+        .receipt-card::after {
+            display: none;
+        }
+        .receipt-card * {
+            color: black !important;
+            text-shadow: none !important;
+        }
+        .receipt-logo {
+            background: none !important;
+            -webkit-text-fill-color: black !important;
+            color: black !important;
+        }
+        .receipt-details-table th, .receipt-details-table td {
+            border-bottom: 1px solid #ccc !important;
+        }
+    }
+</style>
+
+<div class="receipt-container">
+    <div class="back-link-container" style="margin-bottom: 1.5rem;">
+        <a href="{{ dashboard_url() }}" style="color: var(--text-secondary); font-weight: 500;">← Back to Portal</a>
+    </div>
+
+    <div class="receipt-card">
+        <!-- Receipt Header -->
+        <div class="receipt-header">
+            <div>
+                <div class="receipt-logo">🏢 Andrade Housing</div>
+                <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.5rem;">
+                    Premium Ecosystem Living
+                </div>
+            </div>
+            <div>
+                <div class="receipt-title">Payment Receipt</div>
+                <div class="receipt-meta">
+                    Receipt No: <strong>#REC-{{ payment.id }}</strong><br>
+                    Date: {{ payment.payment_date.strftime('%Y-%m-%d %H:%M') }} UTC
+                </div>
+            </div>
+        </div>
+
+        <!-- Receipt Grid Details -->
+        <div class="receipt-grid">
+            <div class="info-section">
+                <h4>Leased By (Tenant)</h4>
+                <p>
+                    <strong>{{ payment.tenant.username }}</strong><br>
+                    📧 {{ payment.tenant.email }}<br>
+                    {% if payment.tenant.phone_number %}
+                        📞 Phone: {{ payment.tenant.phone_number }}
+                    {% endif %}
+                </p>
+            </div>
+            <div class="info-section" style="text-align: right;">
+                <h4>Listed By (Landlord)</h4>
+                <p>
+                    <strong>{{ payment.house.landlord.username }}</strong><br>
+                    📧 {{ payment.house.landlord.email }}<br>
+                    {% if payment.house.landlord.phone_number %}
+                        📞 Phone: {{ payment.house.landlord.phone_number }}
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+
+        <!-- Payment Details Table -->
+        <table class="receipt-details-table">
+            <thead>
+                <tr>
+                    <th>Description</th>
+                    <th style="text-align: right;">Price Rate</th>
+                    <th style="text-align: right;">Amount Paid</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>
+                        <strong>Monthly Rent Payment</strong><br>
+                        <span style="font-size: 0.8rem; color: var(--text-secondary);">
+                            Unit: {{ payment.house.house_name }} ({{ payment.house.unit_type|capitalize }})
+                        </span>
+                    </td>
+                    <td style="text-align: right; vertical-align: middle;">KES {{ "{:,.2f}".format(payment.amount) }}</td>
+                    <td style="text-align: right; vertical-align: middle; font-weight: 600; color: var(--success);">KES {{ "{:,.2f}".format(payment.amount) }}</td>
+                </tr>
+                <tr class="receipt-total-row">
+                    <td>Total Paid Amount</td>
+                    <td colspan="2" style="text-align: right; color: var(--primary); font-size: 1.25rem;">
+                        KES {{ "{:,.2f}".format(payment.amount) }}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Payment Method Metadata -->
+        <div class="glass-card" style="padding: 1.25rem; background: rgba(255, 255, 255, 0.01); border-radius: 8px;">
+            <h4 style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.75rem;">
+                M-Pesa Transaction Verification
+            </h4>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; font-size: 0.9rem;">
+                <div>
+                    <span style="color: var(--text-secondary); display: block; font-size: 0.75rem; margin-bottom: 0.25rem;">Method</span>
+                    <strong style="text-transform: capitalize;">M-Pesa ({{ payment.payment_type }})</strong>
+                </div>
+                <div>
+                    <span style="color: var(--text-secondary); display: block; font-size: 0.75rem; margin-bottom: 0.25rem;">Transaction Code</span>
+                    <strong style="color: var(--primary); font-family: monospace; font-size: 1.05rem;">{{ payment.transaction_code }}</strong>
+                </div>
+                <div>
+                    <span style="color: var(--text-secondary); display: block; font-size: 0.75rem; margin-bottom: 0.25rem;">Payer Mobile</span>
+                    <strong>{{ payment.phone_number or 'N/A' }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Receipt Footer -->
+        <div class="receipt-footer">
+            <p>Thank you for choosing Andrade Housing.</p>
+            <p style="margin-top: 0.5rem; font-size: 0.75rem; color: var(--text-muted); opacity: 0.6;">
+                This receipt is system-generated and verified through Safaricom M-Pesa Integration endpoints.
+            </p>
+        </div>
+    </div>
+
+    <!-- Print Action Button -->
+    <div class="btn-print-group" style="display: flex; justify-content: center; gap: 1rem; margin-top: 2rem;">
+        <button onclick="window.print()" class="btn-primary" style="padding: 0.85rem 2rem; font-size: 1rem;">
+            Print / Download PDF 📄
+        </button>
+        <a href="{{ dashboard_url() }}" class="btn-secondary" style="padding: 0.85rem 2rem; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center;">
+            Return to Portal
+        </a>
+    </div>
+</div>
+{% endblock %}

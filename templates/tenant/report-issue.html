@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}Report Issue - Andrade Housing{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 2rem auto; width: 100%;">
+    <div class="glass-card">
+        <h2 style="font-size: 2rem; margin-bottom: 0.5rem; font-family: var(--font-heading); text-align: center;">Report Maintenance Issue</h2>
+        <p style="color: var(--text-secondary); text-align: center; margin-bottom: 2rem; font-size: 0.95rem;">
+            Direct service ticketing to your assigned caretaker supervisor
+        </p>
+
+        {% if houses %}
+            {% if houses|length == 1 %}
+            <div style="background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 1rem; border-radius: 8px; margin-bottom: 2rem; font-size: 0.9rem;">
+                <p>🏠 Rented Unit: <strong>{{ house.house_name }}</strong></p>
+                <p style="margin-top: 0.25rem;">👤 Assigned Caretaker: 
+                    {% if house.caretaker %}
+                        <strong>{{ house.caretaker.username }}</strong>
+                    {% else %}
+                        <span style="color: var(--text-muted); font-style: italic;">No caretaker assigned yet (reports will route to Landlord)</span>
+                    {% endif %}
+                </p>
+            </div>
+            {% endif %}
+
+            <form action="/tenant/report-issue" method="POST">
+                {% if houses|length > 1 %}
+                <div class="form-group">
+                    <label for="house_id" class="form-label">Select Rented Unit</label>
+                    <select id="house_id" name="house_id" class="form-input" required>
+                        {% for h in houses %}
+                            <option value="{{ h.id }}">{{ h.house_name }} ({{ h.caretaker.username if h.caretaker else 'Landlord managed' }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+                <div class="form-group">
+                    <label for="text_content" class="form-label">Describe the Maintenance Request</label>
+                    <textarea id="text_content" name="text_content" class="form-input" placeholder="Specify plumbing leaks, electrical failure, or structural repairs..." required></textarea>
+                </div>
+
+                <div style="display: flex; gap: 1rem; margin-top: 2rem;">
+                    <a href="/tenant/my-house" class="btn-secondary" style="flex: 1; justify-content: center;">Cancel</a>
+                    <button type="submit" class="btn-primary" style="flex: 1; justify-content: center; font-size: 1rem;">
+                        Submit Ticket 🛠️
+                    </button>
+                </div>
+            </form>
+        {% else %}
+            <div style="text-align: center; padding: 2rem 0;">
+                <div style="font-size: 3rem; margin-bottom: 1rem;">⚠️</div>
+                <p style="color: var(--text-secondary); font-size: 1.1rem; margin-bottom: 1.5rem;">
+                    You do not have an active tenancy in the system.
+                </p>
+                <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">
+                    You must lease a vacant property from the explorer catalog before you can report maintenance issues.
+                </p>
+                <a href="/tenant/explore" class="btn-primary">Find a House</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

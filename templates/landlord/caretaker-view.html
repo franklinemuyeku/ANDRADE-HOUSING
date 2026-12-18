@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+
+{% block title %}Caretaker Performance View - Andrade Housing{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <h3 class="sidebar-title">Landlord Portal</h3>
+        <ul class="sidebar-menu">
+            <li><a href="/landlord/dashboard" class="sidebar-link">📊 Portfolio Overview</a></li>
+            <li><a href="/landlord/manage-houses" class="sidebar-link">🏠 Manage Inventory</a></li>
+            <li><a href="/landlord/caretakers" class="sidebar-link active">👥 Caretaker View</a></li>
+            <li><a href="/landlord/issues" class="sidebar-link">🛠️ Maintenance Queue</a></li>
+            <li><a href="/landlord/contact-admin" class="sidebar-link">✉ Contact Support</a></li>
+        </ul>
+    </aside>
+
+    <!-- Main Section -->
+    <section>
+        <div style="margin-bottom: 2rem;">
+            <h2 style="font-size: 2rem; margin-bottom: 0.5rem; font-family: var(--font-heading);">Caretaker Surveillance Panel</h2>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">Monitor operational effectiveness, ticket resolution statistics, and room allocations</p>
+        </div>
+
+        <div class="glass-card" style="margin-bottom: 2rem; padding: 1.5rem;">
+            <h3 style="font-size: 1.25rem; margin-bottom: 1rem;">Create Caretaker Account</h3>
+            <form action="{{ url_for('landlord_caretakers') }}" method="POST" class="form-row-4">
+                <div class="form-group">
+                    <label for="caretaker_username" class="form-label">Caretaker Username</label>
+                    <input id="caretaker_username" name="caretaker_username" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label for="caretaker_email" class="form-label">Caretaker Email</label>
+                    <input id="caretaker_email" name="caretaker_email" type="email" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label for="caretaker_phone" class="form-label">Caretaker Phone Number</label>
+                    <input id="caretaker_phone" name="caretaker_phone" type="text" class="form-input" placeholder="e.g. +254712345678" required>
+                </div>
+                <div class="form-group">
+                    <label for="caretaker_password" class="form-label">Temporary Password</label>
+                    <input id="caretaker_password" name="caretaker_password" type="password" class="form-input" minlength="6" placeholder="Min 6 chars" required>
+                </div>
+                <div style="grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 1rem;">
+                    <button type="submit" class="btn-primary" style="padding: 0.85rem 1.25rem;">Create Caretaker</button>
+                </div>
+            </form>
+        </div>
+
+        {% if caretakers_stats %}
+            <div style="display: grid; grid-template-columns: 1fr; gap: 2rem;">
+                {% for stats in caretakers_stats %}
+                    <div class="glass-card" style="padding: 1.75rem;">
+                        <!-- Header with name and general stats -->
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-color); padding-bottom: 1.25rem; margin-bottom: 1.5rem;">
+                            <div>
+                                <h3 style="font-size: 1.5rem; margin-bottom: 0.25rem; font-family: var(--font-heading); color: var(--primary);">
+                                    👤 {{ stats.caretaker.username }}
+                                </h3>
+                                <p style="color: var(--text-secondary); font-size: 0.85rem;">Email: {{ stats.caretaker.email }} | Phone: {{ stats.caretaker.phone_number or 'N/A' }}</p>
+                            </div>
+                            <span class="role-badge caretaker" style="font-size: 0.85rem;">Active Caretaker</span>
+                        </div>
+
+                        <!-- Caretaker metrics -->
+                        <div class="stats-grid" style="margin-bottom: 1.5rem;">
+                            <div class="stat-card" style="padding: 1rem 1.25rem;">
+                                <div class="stat-label" style="font-size: 0.75rem;">Assigned Properties</div>
+                                <div class="stat-value" style="font-size: 1.75rem;">{{ stats.properties_count }}</div>
+                            </div>
+                            <div class="stat-card success" style="padding: 1rem 1.25rem;">
+                                <div class="stat-label" style="font-size: 0.75rem;">Occupied Rooms</div>
+                                <div class="stat-value" style="font-size: 1.75rem;">{{ stats.occupied_count }}</div>
+                            </div>
+                            <div class="stat-card warning" style="padding: 1rem 1.25rem;">
+                                <div class="stat-label" style="font-size: 0.75rem;">Vacant Rooms</div>
+                                <div class="stat-value" style="font-size: 1.75rem;">{{ stats.vacant_count }}</div>
+                            </div>
+                            <div class="stat-card danger" style="padding: 1rem 1.25rem;">
+                                <div class="stat-label" style="font-size: 0.75rem;">Maintenance Issues</div>
+                                <div class="stat-value" style="font-size: 1.75rem;">
+                                    {{ stats.resolved_issues }} <span style="font-size: 0.95rem; color: var(--text-muted); font-weight: normal;">/ {{ stats.total_issues }} solved</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Managed Properties list subtable -->
+                        <h4 style="font-size: 1rem; margin-bottom: 0.75rem; color: var(--text-secondary);">Managed Property Inventory</h4>
+                        <div class="table-container">
+                            <table class="custom-table" style="font-size: 0.85rem;">
+                                <thead>
+                                    <tr>
+                                        <th>House Name</th>
+                                        <th>Price</th>
+                                        <th>Occupancy</th>
+                                        <th>Tenant</th>
+                                        <th>Open Issues</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% if stats.properties %}
+                                        {% for house in stats.properties %}
+                                            <tr>
+                                                <td style="font-weight:600;">{{ house.house_name }}</td>
+                                                <td>KES {{ "{:,.2f}".format(house.price) }}</td>
+                                                <td>
+                                                    <span class="status-pill {{ house.status }}">{{ house.status }}</span>
+                                                </td>
+                                                <td>
+                                                    {% if house.tenant %}
+                                                        {{ house.tenant.username }}
+                                                    {% else %}
+                                                        <span style="color: var(--text-muted); font-style: italic;">None</span>
+                                                    {% endif %}
+                                                </td>
+                                                <td>
+                                                    {% set open_count = house.issues|selectattr('tracking_status', 'ne', 'resolved')|list|length %}
+                                                    {% if open_count > 0 %}
+                                                        <span class="status-pill danger">{{ open_count }} active</span>
+                                                    {% else %}
+                                                        <span class="status-pill success">0</span>
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    {% else %}
+                                        <tr>
+                                            <td colspan="5" style="text-align: center; color: var(--text-muted); font-style: italic;">
+                                                No houses assigned to this caretaker.
+                                            </td>
+                                        </tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="glass-card" style="text-align: center; padding: 4rem 2rem;">
+                <p style="color: var(--text-secondary); font-size: 1.1rem; margin-bottom: 0.5rem;">No caretakers found in the system.</p>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Once caretakers register, they will appear here along with statistics for any properties assigned to them.</p>
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

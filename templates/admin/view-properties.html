@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+
+{% block title %}Properties Compliance - Admin - Andrade Housing{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <h3 class="sidebar-title">Global Governance</h3>
+        <ul class="sidebar-menu">
+            <li><a href="/admin/dashboard" class="sidebar-link">📊 System Analytics</a></li>
+            <li><a href="/admin/manage-users" class="sidebar-link">👥 Manage Users</a></li>
+            <li><a href="/admin/view-properties" class="sidebar-link active">🏢 Properties Compliance</a></li>
+            <li><a href="/admin/support-tickets" class="sidebar-link">✉ Helpdesk Queue</a></li>
+        </ul>
+    </aside>
+
+    <!-- Main Section -->
+    <section>
+        <div style="margin-bottom: 2rem;">
+            <h2 style="font-size: 2rem; margin-bottom: 0.5rem; font-family: var(--font-heading);">System Inventory & Compliance</h2>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">Review listed units, check landlord financial configurations, and audit room allocations</p>
+        </div>
+
+        <div class="glass-card" style="padding: 1.5rem;">
+            <h3 style="font-size: 1.25rem; margin-bottom: 1.5rem;">Registered Real Estate Assets</h3>
+
+            <div class="table-container">
+                <table class="custom-table">
+                    <thead>
+                        <tr>
+                            <th>House ID</th>
+                            <th>Property Name</th>
+                            <th>Location</th>
+                            <th>Landlord</th>
+                            <th>Rental Price</th>
+                            <th>Current State</th>
+                            <th>Assigned Caretaker</th>
+                            <th>Payment Channels</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if houses %}
+                            {% for house in houses %}
+                                <tr>
+                                    <td style="font-weight: bold; color: var(--primary);">#{{ house.id }}</td>
+                                    <td style="font-weight: 600;">{{ house.house_name }}</td>
+                                    <td style="font-size: 0.85rem;">
+                                        {% if house.county %}
+                                            📍 {{ house.specific_location }}, {{ house.subcounty }}, {{ house.county }}
+                                        {% else %}
+                                            <span style="color: var(--text-muted); font-style: italic;">Unspecified</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ house.landlord.username }}</td>
+                                    <td>KES {{ "{:,.2f}".format(house.price) }}</td>
+                                    <td>
+                                        <span class="status-pill {{ house.status }}">{{ house.status }}</span>
+                                    </td>
+                                    <td>
+                                        {% if house.caretaker %}
+                                            <span style="color: var(--text-primary);">{{ house.caretaker.username }}</span>
+                                        {% else %}
+                                            <span style="color: var(--text-muted); font-style: italic;">None Assigned</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if house.payment_type == 'till' %}
+                                            <span style="font-size: 0.85rem; background: rgba(16, 185, 129, 0.1); color: var(--success); padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 600;">
+                                                Till: {{ house.mpesa_till_number }}
+                                            </span>
+                                        {% else %}
+                                            <div style="display: flex; flex-direction: column; gap: 0.2rem;">
+                                                <span style="font-size: 0.85rem; background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 600;">
+                                                    Paybill: {{ house.mpesa_paybill_business_no }}
+                                                </span>
+                                                <span style="font-size: 0.75rem; color: var(--text-muted);">
+                                                    Prefix: {{ house.mpesa_paybill_account_no }}
+                                                </span>
+                                            </div>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="8" style="text-align: center; color: var(--text-secondary); padding: 3rem;">
+                                    No housing properties registered on the system.
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

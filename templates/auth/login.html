@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+
+{% block title %}Andrade Housing - Login{% endblock %}
+
+{% block content %}
+<div style="max-width: 480px; margin: 4rem auto; width: 100%;">
+    <div class="glass-card">
+        <!-- Logo Header -->
+        <div style="text-align: center; margin-bottom: 1.5rem;">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="Andrade Housing Logo" style="height: 64px; width: auto; object-fit: contain; filter: drop-shadow(0 0 12px rgba(99, 102, 241, 0.25));">
+        </div>
+        <h2 style="font-size: 2rem; text-align: center; margin-bottom: 0.5rem; font-family: var(--font-heading);">Welcome Back</h2>
+        <p style="color: var(--text-secondary); text-align: center; margin-bottom: 2rem; font-size: 0.95rem;">Sign in to manage your real estate portals</p>
+        
+        <form action="/auth/login" method="POST">
+            <div class="form-group">
+                <label for="username_or_email" class="form-label">Username or Email</label>
+                <input type="text" id="username_or_email" name="username_or_email" class="form-input" placeholder="Enter username or email" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="password" class="form-label">Password</label>
+                <div class="password-field">
+                    <input type="password" id="password" name="password" class="form-input" placeholder="••••••••" required>
+                    <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('password', this)">Show</button>
+                </div>
+            </div>
+            
+            <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 1rem; font-size: 1rem; padding: 0.85rem;">
+                Sign In
+            </button>
+        </form>
+        
+        <div style="margin-top: 1.5rem; text-align: center; font-size: 0.9rem; color: var(--text-secondary);">
+            Don't have an account? <a href="/auth/register" style="color: var(--primary); font-weight: 600;">Sign up here</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

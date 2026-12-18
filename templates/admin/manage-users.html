@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Users - Admin - Andrade Housing{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <h3 class="sidebar-title">Global Governance</h3>
+        <ul class="sidebar-menu">
+            <li><a href="/admin/dashboard" class="sidebar-link">📊 System Analytics</a></li>
+            <li><a href="/admin/manage-users" class="sidebar-link active">👥 Manage Users</a></li>
+            <li><a href="/admin/view-properties" class="sidebar-link">🏢 Properties Compliance</a></li>
+            <li><a href="/admin/support-tickets" class="sidebar-link">✉ Helpdesk Queue</a></li>
+        </ul>
+    </aside>
+
+    <!-- Main Section -->
+    <section>
+        <div style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h2 style="font-size: 2rem; margin-bottom: 0.5rem; font-family: var(--font-heading);">User Administration Portal</h2>
+                <p style="color: var(--text-secondary); font-size: 0.95rem;">Audit accounts, edit system roles, or remove users from the platform</p>
+            </div>
+        </div>
+
+        <div class="glass-card" style="padding: 1.5rem;">
+            <h3 style="font-size: 1.25rem; margin-bottom: 1.5rem;">Registered Accounts</h3>
+
+            <div class="table-container">
+                <table class="custom-table">
+                    <thead>
+                        <tr>
+                            <th>User ID</th>
+                            <th>Username</th>
+                            <th>Email Address</th>
+                            <th>System Role</th>
+                            <th style="text-align: center;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if users %}
+                            {% for user in users %}
+                                <tr>
+                                    <td style="font-weight: bold; color: var(--primary);">#{{ user.id }}</td>
+                                    <td style="font-weight: 600;">{{ user.username }}</td>
+                                    <td>{{ user.email }}</td>
+                                    <td>
+                                        <span class="role-badge {{ user.role }}">{{ user.role }}</span>
+                                    </td>
+                                    <td style="display: flex; gap: 0.5rem; justify-content: center;">
+                                        {% if user.role != 'admin' %}
+                                            <!-- Delete User form action -->
+                                            <form action="/admin/delete-user/{{ user.id }}" method="POST" onsubmit="return confirm('Are you sure you want to permanently delete user {{ user.username }}? This action will cascade and clear all associated tenancies or issues.');">
+                                                <button type="submit" class="btn-secondary" style="font-size: 0.8rem; padding: 0.4rem 0.8rem; border-color: var(--danger); color: var(--danger);">
+                                                    Delete Account
+                                                </button>
+                                            </form>
+                                        {% else %}
+                                            <span style="color: var(--text-muted); font-size: 0.85rem; font-style: italic;">Protected</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="5" style="text-align: center; color: var(--text-secondary); padding: 3rem;">
+                                    No accounts registered.
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+{% block extra_js %}{% endblock %}
+{% endblock %}

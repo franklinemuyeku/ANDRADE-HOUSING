@@ -9,7 +9,7 @@ os.environ['DATABASE_URL'] = f"sqlite:///{os.path.join(_temp_dir.name, 'test.db'
 os.environ['SECRET_KEY'] = 'test-secret-key'
 
 import app as housing_app
-from models import db, User, House, MaintenanceIssue, SupportTicket, Payment
+from models import db, User, House, Lease, MaintenanceIssue, SupportTicket, Payment
 
 
 class AndradeHousingTestCase(unittest.TestCase):
@@ -286,6 +286,90 @@ class AndradeHousingTestCase(unittest.TestCase):
         res = self.client.post(f'/admin/delete-user/{self.tenant_id}', follow_redirects=True)
         self.assertEqual(res.status_code, 200)
         self.assertIn(b'has been deleted', res.data)
+
+    def test_multi_unit_bedsitters_allocation_and_vacate(self):
+        with housing_app.app.app_context():
+            tenant2 = User(username='tenant2', email='tenant2@test.com', phone_number='0700000004', role='tenant')
+            tenant2.set_password('pass1234')
+            db.session.add(tenant2)
+            db.session.commit()
+            tenant2_id = tenant2.id
+
+        # Landlord lists 10 bedsitters under one listing
+        self.login('landlord1', 'pass1234')
+        fake_img = (io.BytesIO(b'fake-img-bytes'), 'bedsitter.jpg')
+        res = self.client.post(
+            '/landlord/manage-houses',
+            data={
+                'house_name': 'Greenview Bedsitters',
+                'price': '8500',
+                'total_units': '10',
+                'caretaker_id': str(self.caretaker_id),
+                'unit_type': 'bedsitter',
+                'payment_type': 'till',
+                'mpesa_till_number': '5556667',
+                'country': 'Kenya',
+                'county': 'Nairobi',
+                'subcounty': 'Kasarani',
+                'specific_location': 'Seasons Road',
+                'image_files': fake_img,
+            },
+            content_type='multipart/form-data',
+            follow_redirects=True,
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b'10/10 avail', res.data)
+        self.logout()
+
+        with housing_app.app.app_context():
+            block = House.query.filter_by(house_name='Greenview Bedsitters').first()
+            self.assertIsNotNone(block)
+            self.assertEqual(block.total_units, 10)
+            self.assertEqual(block.available_units, 10)
+            block_id = block.id
+
+        # Tenant 1 books 1 bedsitter -> 9 remain available and property stays listed
+        self.login('tenant1', 'pass1234')
+        res = self.client.post(
+            f'/tenant/pay-rent/{block_id}',
+            json={'mpesa_code': 'BEDUNIT001', 'phone_number': '0700000003'},
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.get_json()['success'])
+
+        res_home = self.client.get('/')
+        self.assertIn(b'Greenview Bedsitters', res_home.data)
+        self.assertIn(b'9 of 10 Left', res_home.data)
+        self.logout()
+
+        # Tenant 2 books another bedsitter -> 8 remain available
+        self.login('tenant2', 'pass1234')
+        res = self.client.post(
+            f'/tenant/pay-rent/{block_id}',
+            json={'mpesa_code': 'BEDUNIT002', 'phone_number': '0700000004'},
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.get_json()['success'])
+
+        res_my = self.client.get('/tenant/my-house')
+        self.assertEqual(res_my.status_code, 200)
+        self.assertIn(b'Greenview Bedsitters', res_my.data)
+        self.assertIn(b'Unit 2', res_my.data)
+        self.logout()
+
+        with housing_app.app.app_context():
+            block = db.session.get(House, block_id)
+            self.assertEqual(block.available_units, 8)
+            self.assertEqual(block.status, 'vacant')
+            lease_t2 = Lease.query.filter_by(house_id=block_id, tenant_id=tenant2_id, status='active').first()
+            self.assertIsNotNone(lease_t2)
+            lease_t2_id = lease_t2.id
+
+        # Landlord vacates Tenant 2's lease -> 9 units available again
+        self.login('landlord1', 'pass1234')
+        res = self.client.post(f'/caretaker/vacate-lease/{lease_t2_id}', follow_redirects=True)
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b'9/10 avail', res.data)
 
 
 if __name__ == '__main__':

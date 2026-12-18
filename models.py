@@ -51,6 +51,8 @@ class House(db.Model):
     image_filename = db.Column(db.String(256), nullable=False, default='default_house.jpg')
     image_filenames = db.Column(db.Text, nullable=False, default='["default_house.jpg"]')
     unit_type = db.Column(db.String(32), nullable=False, default='other')
+    total_units = db.Column(db.Integer, nullable=False, default=1)
+    available_units = db.Column(db.Integer, nullable=False, default=1)
     status = db.Column(db.String(20), nullable=False, default='vacant')  # 'vacant', 'occupied'
     
     payment_type = db.Column(db.String(10), nullable=False, default='till')  # 'till', 'paybill'
@@ -68,6 +70,17 @@ class House(db.Model):
 
     # Relationships
     issues = db.relationship('MaintenanceIssue', backref='house', lazy=True, cascade="all, delete-orphan")
+    leases = db.relationship('Lease', backref='house', lazy=True, cascade="all, delete-orphan")
+
+    @property
+    def occupied_units(self):
+        total = max(1, self.total_units or 1)
+        avail = max(0, min(total, self.available_units if self.available_units is not None else (0 if self.status == 'occupied' else total)))
+        return total - avail
+
+    @property
+    def active_leases(self):
+        return [lease for lease in self.leases if lease.status == 'active']
 
     @property
     def image_list(self):
@@ -110,6 +123,22 @@ class SupportTicket(db.Model):
 
     def __repr__(self):
         return f'<SupportTicket {self.id} - {self.resolution_status}>'
+
+
+class Lease(db.Model):
+    __tablename__ = 'leases'
+
+    id = db.Column(db.Integer, primary_key=True)
+    house_id = db.Column(db.Integer, db.ForeignKey('houses.id'), nullable=False)
+    tenant_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    unit_label = db.Column(db.String(64), nullable=False, default='Unit 1')
+    status = db.Column(db.String(20), nullable=False, default='active')  # 'active', 'vacated'
+    started_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+
+    tenant = db.relationship('User', backref=db.backref('leases', lazy=True, cascade="all, delete-orphan"))
+
+    def __repr__(self):
+        return f'<Lease {self.id} House {self.house_id} Tenant {self.tenant_id} ({self.status})>'
 
 
 class Payment(db.Model):

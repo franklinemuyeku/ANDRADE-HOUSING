@@ -37,11 +37,17 @@
                         {% if house.image_filename != 'default_house.jpg' %}
                             <img src="{{ url_for('static', filename='uploads/' ~ house.image_filename) }}" alt="{{ house.house_name }}" class="house-img">
                         {% else %}
-                            <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background: linear-gradient(135deg, #1e1b4b, #312e81); color: var(--text-secondary); font-weight: 500;">
+                            <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background: var(--bg-subtle); color: var(--text-muted); font-weight: 500;">
                                 No Photo Uploaded
                             </div>
                         {% endif %}
-                        <span class="house-badge vacant">Vacant</span>
+                        <span class="house-badge vacant">
+                            {% if (house.total_units or 1) > 1 %}
+                                {{ house.available_units }} of {{ house.total_units }} Left
+                            {% else %}
+                                Vacant
+                            {% endif %}
+                        </span>
                     </div>
                     <div class="house-content">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">

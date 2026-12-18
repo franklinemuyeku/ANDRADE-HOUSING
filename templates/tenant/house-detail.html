@@ -18,8 +18,8 @@
             {% if house.image_list and house.image_list[0] != 'default_house.jpg' %}
                 <img id="main-gallery-img" src="{{ url_for('static', filename='uploads/' ~ house.image_list[0]) }}" alt="{{ house.house_name }}">
             {% else %}
-                <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background: linear-gradient(135deg, #1e1b4b, #312e81); color: var(--text-secondary); font-size: 1.5rem; font-weight: bold;">
-                    🏢 No Property Media Uploaded
+                <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background: var(--bg-subtle); color: var(--text-muted); font-size: 1.25rem; font-weight: 600;">
+                    No Property Media Uploaded
                 </div>
             {% endif %}
         </div>
@@ -35,8 +35,15 @@
         <div class="glass-card">
             <h1 style="font-size: 2.25rem; margin-bottom: 0.5rem; font-family: var(--font-heading);">{{ house.house_name }}</h1>
             <div style="display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: center; margin-bottom: 1.5rem;">
-                <span class="status-pill {{ house.status }}">{{ house.status }}</span>
-                <span style="font-size: 0.8rem; background: rgba(99, 102, 241, 0.15); color: #a5b4fc; padding: 0.25rem 0.75rem; border-radius: 50px; font-weight: 600; text-transform: capitalize;">{{ house.unit_type }}</span>
+                {% set is_available = (house.available_units or 0) > 0 %}
+                <span class="status-pill {{ 'vacant' if is_available else 'occupied' }}">
+                    {% if (house.total_units or 1) > 1 %}
+                        {{ house.available_units }} of {{ house.total_units }} Units Available
+                    {% else %}
+                        {{ 'Vacant' if is_available else 'Occupied' }}
+                    {% endif %}
+                </span>
+                <span class="unit-pill">{{ house.unit_type }}</span>
                 <span style="color: var(--text-secondary); font-size: 0.9rem;">Listed under Landlord: <strong>{{ house.landlord.username }}</strong> (📧 {{ house.landlord.email }} {% if house.landlord.phone_number %}| 📞 {{ house.landlord.phone_number }}{% endif %})</span>
             </div>
 
@@ -67,17 +74,38 @@
     <!-- Right Column: Financial allocation & caretaker details -->
     <div style="display: flex; flex-direction: column; gap: 2rem;">
         <!-- Pricing Card -->
-        <div class="glass-card" style="border-color: rgba(99, 102, 241, 0.25);">
+        <div class="glass-card" style="border-color: var(--primary);">
             <div class="stat-label">Monthly Rental Rate</div>
-            <div class="house-price" style="font-size: 2.5rem; margin-bottom: 0.25rem;">
+            <div class="house-price" style="font-size: 2.25rem; margin-bottom: 0.25rem;">
                 KES {{ "{:,.2f}".format(house.price) }}
             </div>
-            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 2rem;">Inclusive of service fees and maintenance coverage.</p>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.5rem;">
+                {% if (house.total_units or 1) > 1 %}
+                    {{ house.available_units }} of {{ house.total_units }} units remaining · Inclusive of service coverage.
+                {% else %}
+                    Inclusive of service fees and maintenance coverage.
+                {% endif %}
+            </p>
             
-            {% if house.status == 'vacant' %}
+            {% if tenant_lease or (session.get('user_id') and house.tenant_id == session.get('user_id')) %}
+                <div class="notice-box success" style="display: block; text-align: center; margin-bottom: 1rem;">
+                    <span style="color: var(--success); font-weight: 600; display: block; font-size: 0.95rem; margin-bottom: 0.25rem;">
+                        ✓ Active Tenancy{% if tenant_lease %} ({{ tenant_lease.unit_label }}){% endif %}
+                    </span>
+                    <span style="font-size: 0.82rem; color: var(--text-secondary);">Your tenancy is active. You can pay next month's rent or report issues.</span>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                    <a href="/tenant/pay-rent/{{ house.id }}" class="btn-primary" style="width: 100%;">
+                        Pay Rent / Renew 💳
+                    </a>
+                    <a href="/tenant/report-issue" class="btn-secondary" style="width: 100%;">
+                        Report Maintenance Issue 🛠️
+                    </a>
+                </div>
+            {% elif (house.available_units or 0) > 0 %}
                 {% if session.get('user_id') %}
                     {% if session.get('role') == 'tenant' %}
-                        <a href="/tenant/pay-rent/{{ house.id }}" class="btn-primary" style="width: 100%; justify-content: center; padding: 1rem; font-size: 1.05rem;">
+                        <a href="/tenant/pay-rent/{{ house.id }}" class="btn-primary" style="width: 100%; padding: 0.95rem; font-size: 1rem;">
                             Proceed to Allocation 💳
                         </a>
                     {% else %}
@@ -86,24 +114,14 @@
                         </div>
                     {% endif %}
                 {% else %}
-                    <a href="/auth/login" class="btn-primary" style="width: 100%; justify-content: center; padding: 1rem; font-size: 1.05rem;">
+                    <a href="/auth/login" class="btn-primary" style="width: 100%; padding: 0.95rem; font-size: 1rem;">
                         Sign In to Rent ➔
                     </a>
                 {% endif %}
             {% else %}
-                {% if session.get('user_id') and house.tenant_id == session.get('user_id') %}
-                    <div style="background: rgba(16, 185, 129, 0.05); border: 1px solid var(--success); border-radius: 8px; padding: 1rem; text-align: center; margin-bottom: 1rem;">
-                        <span style="color: var(--success); font-weight: 600; display: block; font-size: 0.95rem; margin-bottom: 0.25rem;">✓ Rented by You</span>
-                        <span style="font-size: 0.8rem; color: var(--text-secondary);">Your tenancy is active. You can report issues or view payment receipts.</span>
-                    </div>
-                    <a href="/tenant/report-issue" class="btn-secondary" style="width: 100%; justify-content: center;">
-                        Report Maintenance Issue 🛠️
-                    </a>
-                {% else %}
-                    <button class="btn-secondary" style="width: 100%; cursor: not-allowed; opacity: 0.6;" disabled>
-                        Currently Occupied 🔴
-                    </button>
-                {% endif %}
+                <button class="btn-secondary" style="width: 100%; cursor: not-allowed; opacity: 0.65;" disabled>
+                    Fully Occupied
+                </button>
             {% endif %}
         </div>
 
@@ -112,7 +130,7 @@
             <h3 style="font-size: 1.25rem; margin-bottom: 1.25rem; font-family: var(--font-heading);">Site Caretaker</h3>
             {% if house.caretaker %}
                 <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
-                    <div style="background: rgba(255,255,255,0.05); width: 45px; height: 45px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.2rem;">
+                    <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); width: 45px; height: 45px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.2rem;">
                         👤
                     </div>
                     <div>
@@ -143,12 +161,7 @@
         if (!isNaN(lat) && !isNaN(lon)) {
             const map = L.map('detail-map').setView([lat, lon], 14);
             
-            // CartoDB Dark Matter tiles matching platform style
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-                subdomains: 'abcd',
-                maxZoom: 20
-            }).addTo(map);
+            addKeylessTileLayer(map);
             
             const marker = L.marker([lat, lon]).addTo(map);
             const popupTitle = {{ house.house_name|tojson }};

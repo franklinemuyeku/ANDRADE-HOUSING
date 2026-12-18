@@ -64,9 +64,9 @@ Update `SECRET_KEY` in `.env` before deploying.
 
 ### 4. Run the application
 ```bash
-python app.py
+npm run dev
 ```
-Or on Windows, double-click `Start Andrade Housing.bat`.
+*(Or `npm.cmd run dev` in PowerShell, `python app.py`, or double-click `Start Andrade Housing.bat` on Windows.)*
 
 Open your browser at `http://127.0.0.1:5000/`.
 
@@ -85,6 +85,10 @@ When `database.db` does not exist yet, `app.py` automatically creates the tables
 
 ## Running Tests
 
+```bash
+npm test
+```
+Or directly with Python:
 ```bash
 python -m unittest discover -s tests -v
 ```

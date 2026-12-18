@@ -15,7 +15,7 @@
         </div>
 
         <!-- Summary -->
-        <div style="background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); padding: 1.25rem; border-radius: 12px; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
+        <div class="inset-box" style="padding: 1.25rem; border-radius: 12px; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
             <div>
                 <span style="color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">Amount Due</span>
                 <div style="font-size: 1.5rem; font-weight: 800; color: var(--primary);">KES {{ "{:,.2f}".format(house.price) }}</div>
@@ -29,8 +29,8 @@
         {% if house.payment_type == 'till' %}
             <!-- Scenario A: Till Number / STK Push Simulation -->
             <div>
-                <div style="background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.2); padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; display: flex; gap: 0.75rem; align-items: center;">
-                    <span style="font-size: 1.5rem;">🟢</span>
+                <div class="notice-box success">
+                    <span style="font-size: 1.35rem;">📲</span>
                     <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.4;">
                         <strong>Safaricom M-Pesa STK Push configured.</strong> Entering your mobile number will trigger an automated transaction prompt directly onto your phone screen.
                     </p>
@@ -62,8 +62,8 @@
         {% else %}
             <!-- Scenario B: Paybill Copy Snippets -->
             <div>
-                <div style="background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.2); padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; display: flex; gap: 0.75rem; align-items: center;">
-                    <span style="font-size: 1.5rem;">🔵</span>
+                <div class="notice-box primary">
+                    <span style="font-size: 1.35rem;">🏦</span>
                     <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.4;">
                         <strong>Paybill method configured.</strong> Please complete the transaction manually using your M-Pesa SIM tool, using the copyable credentials below.
                     </p>

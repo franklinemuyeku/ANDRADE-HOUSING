@@ -26,19 +26,19 @@
                 <div class="stats-grid stats-grid-3">
                     <div class="stat-card">
                         <div class="stat-label">Assigned Units</div>
-                        <div class="stat-value">{{ houses|length }}</div>
-                        <div class="stat-trend up" style="margin-top: 0.5rem;">Total physical units</div>
+                        <div class="stat-value">{{ total_units_count }}</div>
+                        <div class="stat-trend up" style="margin-top: 0.5rem;">Across {{ houses|length }} {{ 'property' if houses|length == 1 else 'properties' }}</div>
                     </div>
                     <div class="stat-card success">
                         <div class="stat-label">Occupied Rooms</div>
                         <div class="stat-value" id="stat-occupied-count">
-                            {{ houses|selectattr('status', 'equalto', 'occupied')|list|length }}
+                            {{ occupied_units_count }}
                         </div>
                     </div>
                     <div class="stat-card warning">
                         <div class="stat-label">Vacant Rooms</div>
                         <div class="stat-value" id="stat-vacant-count">
-                            {{ houses|selectattr('status', 'equalto', 'vacant')|list|length }}
+                            {{ vacant_units_count }}
                         </div>
                     </div>
                 </div>
@@ -62,27 +62,67 @@
                                 {% if houses %}
                                     {% for house in houses %}
                                         <tr>
-                                            <td style="font-weight: 600; color: var(--text-primary);">{{ house.house_name }}</td>
+                                            <td style="font-weight: 600; color: var(--text-primary);">
+                                                {{ house.house_name }}
+                                                <div style="font-size: 0.78rem; color: var(--text-muted); font-weight: 400;">{{ house.unit_type|capitalize }}</div>
+                                            </td>
                                             <td>KES {{ "{:,.2f}".format(house.price) }}</td>
                                             <td>
-                                                <span class="status-pill {{ house.status }}">{{ house.status }}</span>
+                                                <span class="status-pill {{ house.status }}">
+                                                    {% if (house.total_units or 1) > 1 %}
+                                                        {{ house.available_units }}/{{ house.total_units }} avail
+                                                    {% else %}
+                                                        {{ house.status }}
+                                                    {% endif %}
+                                                </span>
+                                                {% if (house.total_units or 1) > 1 %}
+                                                <div class="units-summary-col" style="font-size: 0.74rem; color: var(--text-muted); margin-top: 0.2rem;">
+                                                    {{ house.occupied_units }} occupied · {{ house.available_units }} available
+                                                </div>
+                                                {% endif %}
                                             </td>
                                             <td class="tenant-name-col">
-                                                {% if house.tenant %}
+                                                {% set active_leases = house.active_leases %}
+                                                {% if active_leases %}
+                                                    <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                                                        {% for lease in active_leases %}
+                                                            <div style="display: flex; align-items: center; gap: 0.35rem; font-size: 0.82rem;">
+                                                                <span style="color: var(--primary); font-weight: 600;">{{ lease.tenant.username }}</span>
+                                                                {% if (house.total_units or 1) > 1 %}
+                                                                    <span style="color: var(--text-muted);">({{ lease.unit_label }})</span>
+                                                                {% endif %}
+                                                                <form action="{{ url_for('caretaker_vacate_lease', lease_id=lease.id) }}" method="POST" style="display: inline;" onsubmit="return confirm('Check out {{ lease.tenant.username }}?');">
+                                                                    <button type="submit" style="background: none; border: none; color: var(--danger); cursor: pointer; font-size: 0.75rem; font-weight: 600; text-decoration: underline;">Vacate</button>
+                                                                </form>
+                                                            </div>
+                                                        {% endfor %}
+                                                    </div>
+                                                {% elif house.tenant %}
                                                     <span style="color: var(--primary); font-weight: 500;">{{ house.tenant.username }}</span>
                                                 {% else %}
                                                     <span style="color: var(--text-muted); font-style: italic;">None</span>
                                                 {% endif %}
                                             </td>
                                             <td>
-                                                {% if house.status == 'occupied' %}
-                                                    <button onclick="toggleOccupancy({{ house.id }}, this)" class="btn-secondary" style="font-size: 0.8rem; padding: 0.4rem 0.8rem;">
-                                                        Mark Vacant
-                                                    </button>
+                                                {% if (house.total_units or 1) > 1 %}
+                                                    <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+                                                        <button type="button" onclick="toggleOccupancy({{ house.id }}, this, 'occupy')" class="btn-primary" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;">
+                                                            +1 Occupied
+                                                        </button>
+                                                        <button type="button" onclick="toggleOccupancy({{ house.id }}, this, 'vacate')" class="btn-secondary" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;">
+                                                            +1 Vacant
+                                                        </button>
+                                                    </div>
                                                 {% else %}
-                                                    <button onclick="toggleOccupancy({{ house.id }}, this)" class="btn-primary" style="font-size: 0.8rem; padding: 0.4rem 0.8rem;">
-                                                        Mark Occupied
-                                                    </button>
+                                                    {% if house.status == 'occupied' %}
+                                                        <button type="button" onclick="toggleOccupancy({{ house.id }}, this)" class="btn-secondary" style="font-size: 0.8rem; padding: 0.4rem 0.8rem;">
+                                                            Mark Vacant
+                                                        </button>
+                                                    {% else %}
+                                                        <button type="button" onclick="toggleOccupancy({{ house.id }}, this)" class="btn-primary" style="font-size: 0.8rem; padding: 0.4rem 0.8rem;">
+                                                            Mark Occupied
+                                                        </button>
+                                                    {% endif %}
                                                 {% endif %}
                                             </td>
                                         </tr>
@@ -115,15 +155,20 @@
                             </thead>
                             <tbody>
                                 {% if overdue_houses %}
-                                    {% for house in overdue_houses %}
+                                    {% for entry in overdue_houses %}
                                         <tr>
-                                            <td style="font-weight: 600;">{{ house.house_name }}</td>
-                                            <td style="color: var(--primary); font-weight: 500;">{{ house.tenant.username }}</td>
-                                            <td>
-                                                📧 {{ house.tenant.email }}<br>
-                                                📞 Phone: {{ house.tenant.phone_number or 'N/A' }}
+                                            <td style="font-weight: 600;">
+                                                {{ entry.house.house_name }}
+                                                {% if (entry.house.total_units or 1) > 1 %}
+                                                    <span style="color: var(--text-muted); font-weight: 400;">({{ entry.unit_label }})</span>
+                                                {% endif %}
                                             </td>
-                                            <td>KES {{ "{:,.2f}".format(house.price) }}</td>
+                                            <td style="color: var(--primary); font-weight: 500;">{{ entry.tenant.username }}</td>
+                                            <td>
+                                                📧 {{ entry.tenant.email }}<br>
+                                                📞 Phone: {{ entry.tenant.phone_number or 'N/A' }}
+                                            </td>
+                                            <td>KES {{ "{:,.2f}".format(entry.house.price) }}</td>
                                             <td>
                                                 <span class="status-pill danger">Overdue</span>
                                             </td>

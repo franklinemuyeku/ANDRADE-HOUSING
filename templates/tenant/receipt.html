@@ -44,9 +44,7 @@
         font-family: var(--font-heading);
         font-weight: 800;
         font-size: 1.5rem;
-        background: linear-gradient(135deg, #a5b4fc, var(--primary));
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
+        color: var(--primary);
     }
     
     .receipt-title {
@@ -107,7 +105,7 @@
     }
     
     .receipt-total-row {
-        background: rgba(255, 255, 255, 0.01);
+        background: var(--bg-subtle);
         font-weight: bold;
     }
     
@@ -240,7 +238,7 @@
         </table>
 
         <!-- Payment Method Metadata -->
-        <div class="glass-card" style="padding: 1.25rem; background: rgba(255, 255, 255, 0.01); border-radius: 8px;">
+        <div class="inset-box" style="padding: 1.25rem; border-radius: 8px;">
             <h4 style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.75rem;">
                 M-Pesa Transaction Verification
             </h4>

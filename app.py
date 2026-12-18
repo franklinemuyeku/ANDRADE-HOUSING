@@ -16,7 +16,7 @@ try:
 except ImportError:
     pass
 
-from models import db, User, House, MaintenanceIssue, SupportTicket, Payment
+from models import db, User, House, Lease, MaintenanceIssue, SupportTicket, Payment
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY') or 'andrade-housing-dev-secret-key-2026'
@@ -50,6 +50,10 @@ with app.app_context():
                 conn.execute(text("ALTER TABLE houses ADD COLUMN image_filenames TEXT NOT NULL DEFAULT '[\"default_house.jpg\"]'"))
             if 'unit_type' not in existing_columns:
                 conn.execute(text("ALTER TABLE houses ADD COLUMN unit_type VARCHAR(32) NOT NULL DEFAULT 'other'"))
+            if 'total_units' not in existing_columns:
+                conn.execute(text("ALTER TABLE houses ADD COLUMN total_units INTEGER NOT NULL DEFAULT 1"))
+            if 'available_units' not in existing_columns:
+                conn.execute(text("ALTER TABLE houses ADD COLUMN available_units INTEGER NOT NULL DEFAULT 1"))
             
             # Location Parameters migrations
             if 'country' not in existing_columns:
@@ -71,6 +75,32 @@ with app.app_context():
 
     # Create UPLOAD_FOLDER if not exists
     os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+    # Backfill unit counts and active Lease rows for any legacy occupied houses
+    legacy_changed = False
+    for existing_house in House.query.all():
+        if existing_house.total_units is None or existing_house.total_units < 1:
+            existing_house.total_units = 1
+            legacy_changed = True
+        if existing_house.status == 'occupied' and existing_house.total_units == 1 and existing_house.available_units == 1:
+            existing_house.available_units = 0
+            legacy_changed = True
+        if existing_house.tenant_id:
+            active_lease = Lease.query.filter_by(
+                house_id=existing_house.id,
+                tenant_id=existing_house.tenant_id,
+                status='active'
+            ).first()
+            if not active_lease:
+                db.session.add(Lease(
+                    house_id=existing_house.id,
+                    tenant_id=existing_house.tenant_id,
+                    unit_label='Unit 1',
+                    status='active'
+                ))
+                legacy_changed = True
+    if legacy_changed:
+        db.session.commit()
     
     # Seed default Admin account if not present
     admin_user = User.query.filter_by(role='admin').first()
@@ -203,13 +233,41 @@ def login_required(role_required=None):
     return decorator
 
 
+def get_tenant_active_leases(tenant_id):
+    """Return active Lease rows for a tenant, ensuring legacy House.tenant_id links are included."""
+    leases = Lease.query.filter_by(tenant_id=tenant_id, status='active').order_by(Lease.started_at.desc()).all()
+    leased_house_ids = {l.house_id for l in leases}
+    legacy_houses = House.query.filter_by(tenant_id=tenant_id).all()
+    created = False
+    for h in legacy_houses:
+        if h.id not in leased_house_ids:
+            lease = Lease(house_id=h.id, tenant_id=tenant_id, unit_label='Unit 1', status='active')
+            db.session.add(lease)
+            leases.append(lease)
+            created = True
+    if created:
+        db.session.commit()
+    return leases
+
+
 def get_overdue_houses(houses):
-    """Return occupied houses with no completed payment in the current calendar month."""
+    """Return active tenancy entries with no completed payment in the current calendar month."""
     today = datetime.now(timezone.utc).replace(tzinfo=None)
     start_of_month = datetime(today.year, today.month, 1)
     overdue = []
     for h in houses:
-        if h.status == 'occupied' and h.tenant_id:
+        active_leases = [l for l in h.leases if l.status == 'active']
+        if active_leases:
+            for lease in active_leases:
+                current_month_payment = Payment.query.filter(
+                    Payment.house_id == h.id,
+                    Payment.tenant_id == lease.tenant_id,
+                    Payment.status == 'completed',
+                    Payment.payment_date >= start_of_month
+                ).first()
+                if not current_month_payment:
+                    overdue.append({'house': h, 'tenant': lease.tenant, 'unit_label': lease.unit_label})
+        elif h.status == 'occupied' and h.tenant_id:
             current_month_payment = Payment.query.filter(
                 Payment.house_id == h.id,
                 Payment.tenant_id == h.tenant_id,
@@ -217,7 +275,7 @@ def get_overdue_houses(houses):
                 Payment.payment_date >= start_of_month
             ).first()
             if not current_month_payment:
-                overdue.append(h)
+                overdue.append({'house': h, 'tenant': h.tenant, 'unit_label': 'Unit 1'})
     return overdue
 
 
@@ -240,8 +298,8 @@ def page_not_found(_error):
 # Home / Index Page
 @app.route('/')
 def index():
-    # Show vacant houses on the homepage
-    vacant_houses = House.query.filter_by(status='vacant').all()
+    # Show properties that still have at least one available unit
+    vacant_houses = House.query.filter(House.available_units > 0).all()
     return render_template('index.html', houses=vacant_houses)
 
 
@@ -353,8 +411,10 @@ def tenant_explore():
         except ValueError:
             pass
             
-    if status_filter != 'all':
-        query = query.filter(House.status == status_filter)
+    if status_filter == 'vacant':
+        query = query.filter(House.available_units > 0)
+    elif status_filter == 'occupied':
+        query = query.filter(House.available_units <= 0)
         
     # Apply Location Filters
     if country_filter and country_filter != 'all':
@@ -409,7 +469,14 @@ def api_locations():
 @app.route('/tenant/house-detail/<int:house_id>')
 def tenant_house_detail(house_id):
     house = db.get_or_404(House, house_id)
-    return render_template('tenant/house-detail.html', house=house)
+    tenant_lease = None
+    if session.get('user_id') and session.get('role') == 'tenant':
+        tenant_lease = Lease.query.filter_by(
+            house_id=house.id,
+            tenant_id=session['user_id'],
+            status='active'
+        ).first()
+    return render_template('tenant/house-detail.html', house=house, tenant_lease=tenant_lease)
 
 
 def generate_mpesa_code():
@@ -420,24 +487,56 @@ def generate_mpesa_code():
             return code
 
 
+def _sync_house_occupancy(house):
+    """Ensure house.available_units and house.status stay consistent."""
+    total = max(1, house.total_units or 1)
+    house.total_units = total
+    house.available_units = max(0, min(total, house.available_units if house.available_units is not None else total))
+    house.status = 'vacant' if house.available_units > 0 else 'occupied'
+
+
+def _next_unit_label(house):
+    existing_labels = {l.unit_label for l in house.leases if l.status == 'active'}
+    idx = 1
+    while f'Unit {idx}' in existing_labels:
+        idx += 1
+    return f'Unit {idx}'
+
+
 def _process_rent_payment(house, tenant_id, tx_code, phone_number, payment_type):
-    """Validate an M-Pesa transaction code, allocate vacant house, and record Payment."""
+    """Validate an M-Pesa transaction code, allocate one unit if needed, and record Payment."""
     if len(tx_code) != 10 or not tx_code.isalnum():
         return None, 'Invalid transaction code. Must be 10 alphanumeric characters.'
 
     if Payment.query.filter_by(transaction_code=tx_code).first():
         return None, 'This M-Pesa transaction code has already been used.'
 
-    if house.status != 'vacant' and house.tenant_id != tenant_id:
-        return None, 'House is currently occupied.'
+    existing_lease = Lease.query.filter_by(
+        house_id=house.id,
+        tenant_id=tenant_id,
+        status='active'
+    ).first()
+    has_existing_tenancy = existing_lease is not None or house.tenant_id == tenant_id
+
+    if not has_existing_tenancy and (house.available_units or 0) <= 0:
+        return None, 'All units in this property are currently occupied.'
 
     if not phone_number:
         user = db.session.get(User, tenant_id)
         phone_number = user.phone_number or '' if user else ''
 
-    if house.status == 'vacant':
-        house.tenant_id = tenant_id
-        house.status = 'occupied'
+    if not has_existing_tenancy:
+        house.available_units = max(0, (house.available_units or 0) - 1)
+        new_lease = Lease(
+            house_id=house.id,
+            tenant_id=tenant_id,
+            unit_label=_next_unit_label(house),
+            status='active'
+        )
+        db.session.add(new_lease)
+        if house.total_units == 1:
+            house.tenant_id = tenant_id
+        _sync_house_occupancy(house)
 
     new_payment = Payment(
         house_id=house.id,
@@ -478,8 +577,13 @@ def tenant_pay_rent(house_id):
             'message': 'Payment verified. Tenancy initialized!'
         })
 
-    if house.status != 'vacant' and house.tenant_id != session['user_id']:
-        flash('This property is currently occupied.', 'error')
+    existing_lease = Lease.query.filter_by(
+        house_id=house.id,
+        tenant_id=session['user_id'],
+        status='active'
+    ).first()
+    if (house.available_units or 0) <= 0 and not existing_lease and house.tenant_id != session['user_id']:
+        flash('All units in this property are currently occupied.', 'error')
         return redirect(url_for('tenant_house_detail', house_id=house_id))
 
     user = db.session.get(User, session['user_id'])
@@ -499,7 +603,8 @@ def tenant_pay_rent_manual(house_id):
     )
     if error:
         flash(error, 'error')
-        if house.status != 'vacant' and house.tenant_id != session['user_id']:
+        existing_lease = Lease.query.filter_by(house_id=house.id, tenant_id=session['user_id'], status='active').first()
+        if (house.available_units or 0) <= 0 and not existing_lease and house.tenant_id != session['user_id']:
             return redirect(url_for('tenant_explore'))
         return redirect(url_for('tenant_pay_rent', house_id=house_id))
 
@@ -534,20 +639,22 @@ def view_receipt(payment_id):
 @app.route('/tenant/my-house')
 @login_required('tenant')
 def tenant_my_house():
-    houses = House.query.filter_by(tenant_id=session['user_id']).all()
+    leases = get_tenant_active_leases(session['user_id'])
+    houses = [l.house for l in leases]
     house = houses[0] if houses else None
     issues = []
     payments = []
-    if houses:
+    if leases:
         issues = MaintenanceIssue.query.filter_by(tenant_id=session['user_id']).order_by(MaintenanceIssue.timestamp.desc()).all()
         payments = Payment.query.filter_by(tenant_id=session['user_id']).order_by(Payment.payment_date.desc()).all()
-    return render_template('tenant/my-house.html', house=house, houses=houses, issues=issues, payments=payments)
+    return render_template('tenant/my-house.html', house=house, houses=houses, leases=leases, issues=issues, payments=payments)
 
 
 @app.route('/tenant/report-issue', methods=['GET', 'POST'])
 @login_required('tenant')
 def tenant_report_issue():
-    houses = House.query.filter_by(tenant_id=session['user_id']).all()
+    leases = get_tenant_active_leases(session['user_id'])
+    houses = [l.house for l in leases]
     house = houses[0] if houses else None
 
     if request.method == 'POST':
@@ -557,7 +664,7 @@ def tenant_report_issue():
 
         selected_house_id = request.form.get('house_id', type=int)
         target_house = next((h for h in houses if h.id == selected_house_id), house) if selected_house_id else house
-        if not target_house or target_house.tenant_id != session['user_id']:
+        if not target_house:
             flash('Invalid property selected for maintenance ticket.', 'error')
             return redirect(url_for('tenant_report_issue'))
 
@@ -588,13 +695,12 @@ def tenant_report_issue():
 def landlord_dashboard():
     houses = House.query.filter_by(landlord_id=session['user_id']).all()
 
-    # Calculate revenue (price * occupied status)
-    total_revenue = sum(h.price for h in houses if h.status == 'occupied')
+    total_units_count = sum(max(1, h.total_units or 1) for h in houses)
+    occupied_units_count = sum(h.occupied_units for h in houses)
+    total_revenue = sum(h.price * h.occupied_units for h in houses)
 
-    # Query support tickets
     tickets = SupportTicket.query.filter_by(landlord_id=session['user_id']).all()
 
-    # Fetch payments ledger
     house_ids = [h.id for h in houses]
     payments = Payment.query.filter(Payment.house_id.in_(house_ids)).order_by(Payment.payment_date.desc()).all() if house_ids else []
 
@@ -603,6 +709,8 @@ def landlord_dashboard():
     return render_template(
         'landlord/dashboard.html',
         houses=houses,
+        total_units_count=total_units_count,
+        occupied_units_count=occupied_units_count,
         total_revenue=total_revenue,
         support_tickets=tickets,
         payments=payments,
@@ -635,6 +743,14 @@ def landlord_manage_houses(house_id=None):
                 raise ValueError('Price must be positive')
         except (TypeError, ValueError):
             flash('Please enter a valid positive monthly rental price.', 'error')
+            return render_template('landlord/manage-houses.html', caretakers=caretakers, house=house)
+
+        try:
+            total_units = int(request.form.get('total_units', 1))
+            if total_units < 1 or total_units > 500:
+                raise ValueError('Units out of range')
+        except (TypeError, ValueError):
+            flash('Number of units must be a whole number between 1 and 500.', 'error')
             return render_template('landlord/manage-houses.html', caretakers=caretakers, house=house)
 
         caretaker_id_raw = request.form.get('caretaker_id', '').strip()
@@ -701,8 +817,15 @@ def landlord_manage_houses(house_id=None):
                 uploaded_filenames.append(unique_name)
 
         if house:
+            occupied = max(len(house.active_leases), house.occupied_units)
+            if total_units < occupied:
+                flash(f'Total units cannot be less than currently occupied units ({occupied}).', 'error')
+                return render_template('landlord/manage-houses.html', caretakers=caretakers, house=house)
+
             house.house_name = house_name
             house.price = price
+            house.total_units = total_units
+            house.available_units = total_units - occupied
             house.caretaker_id = caretaker_id
             house.unit_type = unit_type
             house.payment_type = payment_type
@@ -716,6 +839,7 @@ def landlord_manage_houses(house_id=None):
             house.specific_location = specific_location
             house.latitude = latitude
             house.longitude = longitude
+            _sync_house_occupancy(house)
 
             existing_photos = [p for p in house.image_list if p != 'default_house.jpg']
             if uploaded_filenames:
@@ -746,6 +870,8 @@ def landlord_manage_houses(house_id=None):
             image_filename=initial_photo,
             image_filenames=image_list_json,
             unit_type=unit_type,
+            total_units=total_units,
+            available_units=total_units,
             status='vacant',
             payment_type=payment_type,
             mpesa_till_number=mpesa_till_number if payment_type == 'till' else None,
@@ -776,8 +902,8 @@ def landlord_delete_house(house_id):
         flash('Unauthorized access to delete this property.', 'error')
         return redirect(url_for('landlord_dashboard'))
 
-    if house.status == 'occupied':
-        flash('Cannot delete an occupied unit. Mark it vacant first.', 'error')
+    if house.occupied_units > 0:
+        flash('Cannot delete a property with occupied units. Vacate all units first.', 'error')
         return redirect(url_for('landlord_dashboard'))
 
     house_name = house.house_name
@@ -830,9 +956,9 @@ def landlord_caretakers():
         if not properties:
             continue
             
-        properties_count = len(properties)
-        occupied_count = len([h for h in properties if h.status == 'occupied'])
-        vacant_count = len([h for h in properties if h.status == 'vacant'])
+        properties_count = sum(max(1, h.total_units or 1) for h in properties)
+        occupied_count = sum(h.occupied_units for h in properties)
+        vacant_count = sum(h.available_units or 0 for h in properties)
         
         # Get issues for these houses
         house_ids = [h.id for h in properties]
@@ -899,12 +1025,18 @@ def caretaker_dashboard():
     house_ids = [h.id for h in houses]
     payments = Payment.query.filter(Payment.house_id.in_(house_ids)).order_by(Payment.payment_date.desc()).all() if house_ids else []
     overdue_houses = get_overdue_houses(houses)
+    total_units_count = sum(max(1, h.total_units or 1) for h in houses)
+    occupied_units_count = sum(h.occupied_units for h in houses)
+    vacant_units_count = sum(h.available_units or 0 for h in houses)
 
     return render_template(
         'caretaker/dashboard.html',
         houses=houses,
         payments=payments,
-        overdue_houses=overdue_houses
+        overdue_houses=overdue_houses,
+        total_units_count=total_units_count,
+        occupied_units_count=occupied_units_count,
+        vacant_units_count=vacant_units_count
     )
 
 
@@ -916,16 +1048,73 @@ def caretaker_toggle_occupancy(house_id):
     if house.caretaker_id != session['user_id'] and house.landlord_id != session['user_id']:
         return jsonify({'success': False, 'message': 'Unauthorized to modify this property.'}), 403
 
-    if house.status == 'occupied':
-        house.status = 'vacant'
-        house.tenant_id = None
-        msg = f"House '{house.house_name}' marked as VACANT."
+    data = request.get_json(silent=True) or {}
+    action = data.get('action')
+
+    if (house.total_units or 1) == 1 and not action:
+        action = 'vacate' if house.status == 'occupied' else 'occupy'
+
+    if action == 'vacate':
+        if (house.total_units or 1) == 1 and house.status == 'occupied':
+            house.available_units = 0
+        if house.available_units >= house.total_units:
+            return jsonify({'success': False, 'message': 'All units are already vacant.'}), 400
+        house.available_units = min(house.total_units, (house.available_units or 0) + 1)
+        latest_lease = Lease.query.filter_by(house_id=house.id, status='active').order_by(Lease.started_at.desc()).first()
+        if latest_lease:
+            latest_lease.status = 'vacated'
+        if house.total_units == 1:
+            house.tenant_id = None
+        _sync_house_occupancy(house)
+        msg = (
+            f"House '{house.house_name}' marked as VACANT."
+            if house.total_units == 1
+            else f"1 unit vacated in '{house.house_name}' ({house.available_units}/{house.total_units} available)."
+        )
     else:
-        house.status = 'occupied'
-        msg = f"House '{house.house_name}' marked as OCCUPIED."
+        if (house.total_units or 1) == 1 and house.status == 'vacant':
+            house.available_units = 1
+        if (house.available_units or 0) <= 0:
+            return jsonify({'success': False, 'message': 'All units are already occupied.'}), 400
+        house.available_units = max(0, (house.available_units or 0) - 1)
+        _sync_house_occupancy(house)
+        msg = (
+            f"House '{house.house_name}' marked as OCCUPIED."
+            if house.total_units == 1
+            else f"1 unit marked occupied in '{house.house_name}' ({house.available_units}/{house.total_units} available)."
+        )
 
     db.session.commit()
-    return jsonify({'success': True, 'new_status': house.status, 'message': msg})
+    return jsonify({
+        'success': True,
+        'new_status': house.status,
+        'total_units': house.total_units,
+        'available_units': house.available_units,
+        'occupied_units': house.occupied_units,
+        'message': msg
+    })
+
+
+@app.route('/caretaker/vacate-lease/<int:lease_id>', methods=['POST'])
+@login_required(['caretaker', 'landlord'])
+def caretaker_vacate_lease(lease_id):
+    lease = db.get_or_404(Lease, lease_id)
+    house = lease.house
+
+    if house.caretaker_id != session['user_id'] and house.landlord_id != session['user_id']:
+        flash('Unauthorized to modify this tenancy.', 'error')
+        return redirect(url_for('index'))
+
+    if lease.status == 'active':
+        lease.status = 'vacated'
+        house.available_units = min(house.total_units, (house.available_units or 0) + 1)
+        if house.tenant_id == lease.tenant_id:
+            house.tenant_id = None
+        _sync_house_occupancy(house)
+        db.session.commit()
+        flash(f"{lease.tenant.username} checked out of {house.house_name} ({lease.unit_label}).", 'success')
+
+    return redirect(request.referrer or get_dashboard_url())
 
 
 @app.route('/caretaker/issues')
@@ -967,11 +1156,9 @@ def caretaker_update_issue(issue_id):
 @login_required('admin')
 def admin_dashboard():
     total_users = User.query.count()
-    active_tenancies = House.query.filter_by(status='occupied').count()
-    
-    # Calculate gross cashflows (occupied property values)
-    occupied_houses = House.query.filter_by(status='occupied').all()
-    gross_revenue = sum(h.price for h in occupied_houses)
+    all_houses = House.query.all()
+    active_tenancies = sum(h.occupied_units for h in all_houses)
+    gross_revenue = sum(h.price * h.occupied_units for h in all_houses)
     
     pending_tickets = SupportTicket.query.filter_by(resolution_status='open').count()
     
@@ -1022,11 +1209,22 @@ def admin_delete_user(user_id):
             db.session.delete(t)
 
     elif user.role == 'tenant':
-        # Vacate properties rented by this tenant
+        # Vacate active leases held by this tenant
+        active_leases = Lease.query.filter_by(tenant_id=user.id, status='active').all()
+        for lease in active_leases:
+            lease.status = 'vacated'
+            h = lease.house
+            h.available_units = min(h.total_units, (h.available_units or 0) + 1)
+            if h.tenant_id == user.id:
+                h.tenant_id = None
+            _sync_house_occupancy(h)
+
+        # Vacate any legacy properties rented by this tenant
         properties = House.query.filter_by(tenant_id=user.id).all()
         for p in properties:
             p.tenant_id = None
-            p.status = 'vacant'
+            p.available_units = min(p.total_units, (p.available_units or 0) + 1)
+            _sync_house_occupancy(p)
 
         # Delete reported maintenance issues
         issues = MaintenanceIssue.query.filter_by(tenant_id=user.id).all()
@@ -1071,6 +1269,6 @@ def admin_resolve_ticket(ticket_id):
 # --- Run Server ---
 if __name__ == '__main__':
     debug_mode = os.environ.get('FLASK_DEBUG', 'True').lower() == 'true'
+    host = os.environ.get('HOST', '127.0.0.1')
     port = int(os.environ.get('PORT', 5000))
-    # Listen on all network interfaces (0.0.0.0) so it's accessible both locally and on LAN
-    app.run(host='0.0.0.0', port=port, debug=debug_mode)
+    app.run(host=host, port=port, debug=debug_mode)

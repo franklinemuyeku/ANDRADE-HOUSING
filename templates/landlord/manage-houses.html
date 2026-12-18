@@ -34,13 +34,37 @@
                 <form action="{{ url_for('landlord_manage_houses', house_id=house.id) if house else url_for('landlord_manage_houses') }}" method="POST" enctype="multipart/form-data">
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="house_name" class="form-label">House Name / Label</label>
-                        <input type="text" id="house_name" name="house_name" class="form-input" placeholder="e.g. Bonny's House" value="{{ house.house_name if house else '' }}" required>
+                        <label for="house_name" class="form-label">House / Building Name</label>
+                        <input type="text" id="house_name" name="house_name" class="form-input" placeholder="e.g. Greenview Bedsitters" value="{{ house.house_name if house else '' }}" required>
                     </div>
                     <div class="form-group">
-                        <label for="price" class="form-label">Monthly Rental Price (KES)</label>
-                        <input type="number" step="0.01" id="price" name="price" class="form-input" placeholder="e.g. 25000" value="{{ house.price if house else '' }}" required>
+                        <label for="price" class="form-label">Monthly Price per Unit (KES)</label>
+                        <input type="number" step="0.01" id="price" name="price" class="form-input" placeholder="e.g. 8500" value="{{ house.price if house else '' }}" required>
                     </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="unit_type" class="form-label">Unit Type</label>
+                        <select id="unit_type" name="unit_type" class="form-input" onchange="toggleUnitTypeOther(this.value)" required>
+                            <option value="studio" {% if house and house.unit_type == 'studio' %}selected{% endif %}>Studio</option>
+                            <option value="single-room" {% if house and house.unit_type == 'single-room' %}selected{% endif %}>Single Room</option>
+                            <option value="bedsitter" {% if house and house.unit_type == 'bedsitter' %}selected{% endif %}>Bedsitter</option>
+                            <option value="other" {% if house and house.unit_type not in ['studio', 'single-room', 'bedsitter'] %}selected{% endif %}>Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="total_units" class="form-label">Number of Identical Units</label>
+                        <input type="number" min="1" max="500" step="1" id="total_units" name="total_units" class="form-input" placeholder="e.g. 10" value="{{ house.total_units if house else 1 }}" required>
+                        <small style="color: var(--text-secondary); display: block; margin-top: 0.25rem;">
+                            e.g. Enter <strong>10</strong> if you have 10 identical bedsitters. Available count updates automatically as tenants book.
+                        </small>
+                    </div>
+                </div>
+
+                <div class="form-group" id="unit_type_other_container" style="display: {% if house and house.unit_type not in ['studio', 'single-room', 'bedsitter'] %}block{% else %}none{% endif %};">
+                    <label for="unit_type_other" class="form-label">Specify Unit Type</label>
+                    <input type="text" id="unit_type_other" name="unit_type_other" class="form-input" placeholder="e.g. Maisonette, Two-bedroom" value="{% if house and house.unit_type not in ['studio', 'single-room', 'bedsitter'] %}{{ house.unit_type }}{% endif %}">
                 </div>
 
                 <div class="form-row">
@@ -60,22 +84,6 @@
                         <small style="color: var(--text-secondary);">
                             {{ 'Upload additional photos (optional when editing; up to 5 total).' if house else 'Upload 1 to 5 photos. First image becomes the main display photo.' }}
                         </small>
-                    </div>
-                </div>
-
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="unit_type" class="form-label">Unit Type</label>
-                        <select id="unit_type" name="unit_type" class="form-input" onchange="toggleUnitTypeOther(this.value)" required>
-                            <option value="studio" {% if house and house.unit_type == 'studio' %}selected{% endif %}>Studio</option>
-                            <option value="single-room" {% if house and house.unit_type == 'single-room' %}selected{% endif %}>Single Room</option>
-                            <option value="bedsitter" {% if house and house.unit_type == 'bedsitter' %}selected{% endif %}>Bedsitter</option>
-                            <option value="other" {% if house and house.unit_type not in ['studio', 'single-room', 'bedsitter'] %}selected{% endif %}>Other</option>
-                        </select>
-                    </div>
-                    <div class="form-group" id="unit_type_other_container" style="display: {% if house and house.unit_type not in ['studio', 'single-room', 'bedsitter'] %}block{% else %}none{% endif %};">
-                        <label for="unit_type_other" class="form-label">Specify Unit Type</label>
-                        <input type="text" id="unit_type_other" name="unit_type_other" class="form-input" placeholder="e.g. Maisonette, Two-bedroom" value="{% if house and house.unit_type not in ['studio', 'single-room', 'bedsitter'] %}{{ house.unit_type }}{% endif %}">
                     </div>
                 </div>
 
@@ -237,12 +245,7 @@
         
         map = L.map('registration-map').setView([centerLat, centerLon], zoomLevel);
         
-        // CartoDB Dark Matter map tile layer matching the platform aesthetic
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-            subdomains: 'abcd',
-            maxZoom: 20
-        }).addTo(map);
+        addKeylessTileLayer(map);
         
         if (hasCoords) {
             marker = L.marker([initialLat, initialLon], { draggable: true }).addTo(map);

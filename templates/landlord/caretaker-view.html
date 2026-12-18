@@ -105,10 +105,18 @@
                                                 <td style="font-weight:600;">{{ house.house_name }}</td>
                                                 <td>KES {{ "{:,.2f}".format(house.price) }}</td>
                                                 <td>
-                                                    <span class="status-pill {{ house.status }}">{{ house.status }}</span>
+                                                    <span class="status-pill {{ house.status }}">
+                                                        {% if (house.total_units or 1) > 1 %}
+                                                            {{ house.available_units }}/{{ house.total_units }} avail
+                                                        {% else %}
+                                                            {{ house.status }}
+                                                        {% endif %}
+                                                    </span>
                                                 </td>
                                                 <td>
-                                                    {% if house.tenant %}
+                                                    {% if house.active_leases %}
+                                                        {{ house.active_leases|map(attribute='tenant.username')|join(', ') }}
+                                                    {% elif house.tenant %}
                                                         {{ house.tenant.username }}
                                                     {% else %}
                                                         <span style="color: var(--text-muted); font-style: italic;">None</span>

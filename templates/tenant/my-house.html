@@ -8,16 +8,19 @@
     <p style="color: var(--text-secondary); font-size: 0.95rem;">Manage active leases, view billing targets, and inspect service ticket timelines</p>
 </div>
 
-{% if houses %}
-    <div class="split-grid" style="gap: 2.5rem;">
+{% if leases %}
+    <div class="split-grid" style="gap: 2rem;">
         <!-- Left: Active lease information -->
         <div style="display: flex; flex-direction: column; gap: 1.5rem;">
-        {% for leased_house in houses %}
-        <div class="glass-card" style="border-color: rgba(16, 185, 129, 0.25);">
+        {% for lease in leases %}
+        {% set leased_house = lease.house %}
+        <div class="glass-card" style="border-color: var(--success-border);">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-color); padding-bottom: 1.25rem; margin-bottom: 1.5rem;">
                 <div>
-                    <span class="status-pill success" style="margin-bottom: 0.5rem;">Active Lease</span>
-                    <h3 style="font-size: 1.75rem; font-family: var(--font-heading);">{{ leased_house.house_name }}</h3>
+                    <span class="status-pill success" style="margin-bottom: 0.5rem;">
+                        Active Lease{% if (leased_house.total_units or 1) > 1 %} · {{ lease.unit_label }}{% endif %}
+                    </span>
+                    <h3 style="font-size: 1.65rem; font-family: var(--font-heading);">{{ leased_house.house_name }}</h3>
                 </div>
                 <div style="text-align: right;">
                     <span style="font-size: 0.85rem; color: var(--text-muted);">Monthly price</span>
@@ -65,7 +68,7 @@
             {% if issues %}
                 <div style="display: flex; flex-direction: column; gap: 1rem;">
                     {% for issue in issues %}
-                        <div style="padding: 1rem; border: 1px solid var(--border-color); border-radius: 8px; background: rgba(255,255,255,0.01);">
+                        <div class="inset-box">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
                                 <span style="font-weight: bold; color: var(--primary); font-size: 0.85rem;">Ticket #{{ issue.id }}</span>
                                 <span class="status-pill {{ issue.tracking_status|replace(' ', '_') }}">

@@ -5,6 +5,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Andrade Housing System{% endblock %}</title>
+    <script>
+        (function () {
+            var savedTheme = localStorage.getItem('andrade-theme');
+            if (savedTheme === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
     <!-- CSS styles -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
@@ -26,6 +34,11 @@
                             class="nav-link {% if request.path.startswith('/tenant/explore') or request.path.startswith('/tenant/house-detail') %}active{% endif %}">Explore
                             Houses</a></li>
 
+                    <li>
+                        <button type="button" id="theme-toggle-btn" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Toggle dark mode">
+                            🌙 Dark
+                        </button>
+                    </li>
                     {% if session.get('user_id') %}
                     {% set role = session.get('role') %}
                     {% if role == 'tenant' %}

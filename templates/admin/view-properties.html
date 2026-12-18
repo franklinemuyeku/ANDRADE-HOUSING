@@ -55,7 +55,13 @@
                                     <td>{{ house.landlord.username }}</td>
                                     <td>KES {{ "{:,.2f}".format(house.price) }}</td>
                                     <td>
-                                        <span class="status-pill {{ house.status }}">{{ house.status }}</span>
+                                        <span class="status-pill {{ house.status }}">
+                                            {% if (house.total_units or 1) > 1 %}
+                                                {{ house.available_units }}/{{ house.total_units }} avail
+                                            {% else %}
+                                                {{ house.status }}
+                                            {% endif %}
+                                        </span>
                                     </td>
                                     <td>
                                         {% if house.caretaker %}
@@ -66,12 +72,12 @@
                                     </td>
                                     <td>
                                         {% if house.payment_type == 'till' %}
-                                            <span style="font-size: 0.85rem; background: rgba(16, 185, 129, 0.1); color: var(--success); padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 600;">
+                                            <span class="channel-badge till">
                                                 Till: {{ house.mpesa_till_number }}
                                             </span>
                                         {% else %}
                                             <div style="display: flex; flex-direction: column; gap: 0.2rem;">
-                                                <span style="font-size: 0.85rem; background: rgba(99, 102, 241, 0.1); color: var(--primary); padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 600;">
+                                                <span class="channel-badge paybill">
                                                     Paybill: {{ house.mpesa_paybill_business_no }}
                                                 </span>
                                                 <span style="font-size: 0.75rem; color: var(--text-muted);">

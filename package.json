@@ -1,0 +1,11 @@
+{
+  "name": "andrade-housing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Andrade Housing multi-role property management and rental allocation platform",
+  "scripts": {
+    "dev": "node scripts/run_python.js dev",
+    "start": "node scripts/run_python.js start",
+    "test": "node scripts/run_python.js test"
+  }
+}

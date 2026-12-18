@@ -41,6 +41,52 @@ function showToast(message, type = 'success') {
     }, 4000);
 }
 
+// Theme Management (Light / Dark)
+function updateThemeButton(theme) {
+    const btn = document.getElementById('theme-toggle-btn');
+    if (!btn) return;
+    btn.textContent = theme === 'dark' ? '☀️ Light' : '🌙 Dark';
+    btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+}
+
+function toggleTheme() {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const nextTheme = isDark ? 'light' : 'dark';
+    if (nextTheme === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+        document.documentElement.removeAttribute('data-theme');
+    }
+    localStorage.setItem('andrade-theme', nextTheme);
+    updateThemeButton(nextTheme);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const currentTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    updateThemeButton(currentTheme);
+});
+
+// Keyless Leaflet Tile Layer (OpenStreetMap with Esri Street Map fallback)
+function addKeylessTileLayer(mapInstance) {
+    const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19
+    });
+
+    let switchedToFallback = false;
+    osmLayer.on('tileerror', () => {
+        if (switchedToFallback) return;
+        switchedToFallback = true;
+        mapInstance.removeLayer(osmLayer);
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19
+        }).addTo(mapInstance);
+    });
+
+    osmLayer.addTo(mapInstance);
+}
+
 // Toggle password field visibility
 function togglePasswordVisibility(inputId, btn) {
     const input = document.getElementById(inputId);
@@ -95,18 +141,18 @@ function triggerSTKPushSimulation(houseId, amount) {
     overlay.style.left = '0';
     overlay.style.width = '100vw';
     overlay.style.height = '100vh';
-    overlay.style.backgroundColor = 'rgba(0,0,0,0.85)';
+    overlay.style.backgroundColor = 'rgba(24, 24, 27, 0.55)';
     overlay.style.display = 'flex';
     overlay.style.justifyContent = 'center';
     overlay.style.alignItems = 'center';
     overlay.style.zIndex = '9999';
-    overlay.style.backdropFilter = 'blur(8px)';
+    overlay.style.backdropFilter = 'blur(4px)';
     overlay.style.padding = '1rem';
 
     overlay.innerHTML = `
         <div class="glass-card" style="width: 100%; max-width: 420px; text-align: center; border-color: var(--primary);">
-            <div style="background: var(--success); width: 60px; height: 60px; border-radius: 50%; display: flex; justify-content: center; align-items: center; margin: 0 auto 1.5rem;">
-                <span style="font-size: 1.8rem; color: white;">📲</span>
+            <div style="background: var(--primary-soft); color: var(--primary); width: 56px; height: 56px; border-radius: 50%; display: flex; justify-content: center; align-items: center; margin: 0 auto 1.25rem;">
+                <span style="font-size: 1.6rem;">📲</span>
             </div>
             <h3 style="font-size: 1.5rem; margin-bottom: 0.5rem; font-family: var(--font-heading);">STK Push Sent</h3>
             <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 1.5rem; line-height: 1.5;">
@@ -205,13 +251,14 @@ function submitActualMpesaCode(houseId) {
 }
 
 // AJAX Toggle House Occupancy Status (Caretaker & Landlord Dashboards)
-function toggleOccupancy(houseId, btnElement) {
+function toggleOccupancy(houseId, btnElement, action = null) {
     fetch(`/caretaker/toggle-occupancy/${houseId}`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'X-Requested-With': 'XMLHttpRequest'
-        }
+        },
+        body: JSON.stringify(action ? { action } : {})
     })
     .then(res => res.json())
     .then(data => {
@@ -223,9 +270,15 @@ function toggleOccupancy(houseId, btnElement) {
                 const statusPill = parentRow.querySelector('.status-pill');
                 if (statusPill) {
                     statusPill.className = `status-pill ${data.new_status}`;
-                    statusPill.innerText = data.new_status;
+                    statusPill.innerText = data.total_units > 1
+                        ? `${data.available_units}/${data.total_units} avail`
+                        : data.new_status;
                 }
-                if (data.new_status === 'vacant') {
+                const unitsText = parentRow.querySelector('.units-summary-col');
+                if (unitsText && typeof data.available_units === 'number') {
+                    unitsText.textContent = `${data.occupied_units} occupied · ${data.available_units} available`;
+                }
+                if (data.new_status === 'vacant' && data.total_units === 1) {
                     const tenantCol = parentRow.querySelector('.tenant-name-col');
                     if (tenantCol) {
                         tenantCol.innerHTML = '<span style="color: var(--text-muted); font-style: italic;">None</span>';
@@ -233,19 +286,20 @@ function toggleOccupancy(houseId, btnElement) {
                 }
             }
 
-            if (data.new_status === 'occupied') {
-                btnElement.innerText = 'Mark Vacant';
-                btnElement.className = 'btn-secondary';
-            } else {
-                btnElement.innerText = 'Mark Occupied';
-                btnElement.className = 'btn-primary';
+            if (!action) {
+                if (data.new_status === 'occupied') {
+                    btnElement.innerText = 'Mark Vacant';
+                    btnElement.className = 'btn-secondary';
+                } else {
+                    btnElement.innerText = 'Mark Occupied';
+                    btnElement.className = 'btn-primary';
+                }
             }
 
-            // Update dashboard occupied/vacant stat counters if present
             const occupiedCounter = document.getElementById('stat-occupied-count');
             const vacantCounter = document.getElementById('stat-vacant-count');
             if (occupiedCounter && vacantCounter) {
-                const delta = data.new_status === 'occupied' ? 1 : -1;
+                const delta = action === 'vacate' ? -1 : (action === 'occupy' ? 1 : (data.new_status === 'occupied' ? 1 : -1));
                 occupiedCounter.innerText = Math.max(0, parseInt(occupiedCounter.innerText, 10) + delta);
                 vacantCounter.innerText = Math.max(0, parseInt(vacantCounter.innerText, 10) - delta);
             }

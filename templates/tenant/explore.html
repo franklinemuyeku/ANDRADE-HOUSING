@@ -5,7 +5,7 @@
 {% block content %}
 <section style="margin-bottom: 3rem;">
     <div style="margin-bottom: 2.5rem; text-align: center;">
-        <h1 style="font-size: 2.5rem; margin-bottom: 0.5rem; font-family: var(--font-heading); background: linear-gradient(to right, #fff, #a5b4fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+        <h1 style="font-size: 2.35rem; margin-bottom: 0.5rem; font-family: var(--font-heading); color: var(--text-primary);">
             Find Your Dream Home
         </h1>
         <p style="color: var(--text-secondary); max-width: 600px; margin: 0 auto;">
@@ -89,11 +89,20 @@
                         {% if house.image_filename != 'default_house.jpg' %}
                             <img src="{{ url_for('static', filename='uploads/' ~ house.image_filename) }}" alt="{{ house.house_name }}" class="house-img">
                         {% else %}
-                            <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background: linear-gradient(135deg, #1e1b4b, #312e81); color: var(--text-secondary); font-weight: 500;">
+                            <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background: var(--bg-subtle); color: var(--text-muted); font-weight: 500;">
                                 No Photo Uploaded
                             </div>
                         {% endif %}
-                        <span class="house-badge {{ house.status }}">{{ house.status }}</span>
+                        {% set is_available = (house.available_units or 0) > 0 %}
+                        <span class="house-badge {{ 'vacant' if is_available else 'occupied' }}">
+                            {% if not is_available %}
+                                Full
+                            {% elif (house.total_units or 1) > 1 %}
+                                {{ house.available_units }} of {{ house.total_units }} Left
+                            {% else %}
+                                Vacant
+                            {% endif %}
+                        </span>
                     </div>
                     <div class="house-content">
                         <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--primary); font-weight: 700; margin-bottom: 0.3rem;">
@@ -119,16 +128,18 @@
                                 {% endif %}
                             </span>
                             <span>
-                                {% if house.status == 'occupied' %}
-                                    Rented 🔴
+                                {% if (house.available_units or 0) <= 0 %}
+                                    Fully Booked
+                                {% elif (house.total_units or 1) > 1 %}
+                                    {{ house.available_units }} / {{ house.total_units }} Available
                                 {% else %}
-                                    Available 🟢
+                                    Available
                                 {% endif %}
                             </span>
                         </div>
                         
                         <a href="/tenant/house-detail/{{ house.id }}" class="btn-primary" style="margin-top: 1.5rem; justify-content: center; width: 100%;">
-                            {% if house.status == 'occupied' %}
+                            {% if (house.available_units or 0) <= 0 %}
                                 View Details
                             {% else %}
                                 Rent Now ➔
